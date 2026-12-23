@@ -344,8 +344,65 @@ def menu_map():
     s.save(os.path.join(OUT, "menu-map.svg"))
 
 
+def pipeline():
+    s = Svg(1120, 600, "Build pipeline and install by QR code")
+    s.text(560, 32, "From a commit to the watch: GitHub Actions, GitHub Pages, Zepp app", 19, ACCENT, "middle", "bold")
+    s.text(560, 54, ".github/workflows/build-and-publish.yml  ·  free GitHub-hosted runner  ·  no secrets", 12, DIM, "middle")
+
+    # triggers
+    s.rect(20, 76, 230, 300, "#0d1a12", LINE, r=12)
+    s.text(135, 100, "Triggers", 14, ACCENT, "middle", "bold")
+    s.box(36, 114, 198, 54, "push to main", ["dev = that commit"], size=11)
+    s.box(36, 176, 198, 54, "daily 04:23 UTC", ["fresh package stamps (48 h)"], size=11)
+    s.box(36, 238, 198, 54, "Run workflow (manual)", ["same as a push"], size=11)
+    s.box(36, 300, 198, 62, "push tag vX.Y.Z", ["tag = app.json version", "-> release job"], size=11, stroke=ORANGE, tcolor=ORANGE)
+
+    # build job
+    s.rect(290, 76, 370, 300, "#0d1a12", LINE, r=12)
+    s.text(475, 100, "Job build (ubuntu-latest)", 14, ACCENT, "middle", "bold")
+    s.box(306, 114, 166, 92, "dev channel", ["checkout main", "npm ci", "npm test (66 checks)", "zeus build -> .zab"], size=11)
+    s.box(480, 114, 166, 92, "stable channel", ["newest v* tag", "(git worktree)", "npm ci, npm test,", "zeus build -> .zab"], size=11)
+    s.box(306, 216, 340, 72, "tools/ci/make_site.py", ["each .zab -> its .zpk -> install/<ch>/reticulim-watch.zip",
+                                                       "QR: zpkd1://<owner>.github.io/<repo>/install/<ch>/…",
+                                                       "index.html, channels.json"], size=11)
+    s.box(306, 298, 340, 62, "upload", ["Pages artifact (_site)", "run artifact: the .zab files (14 days)"], size=11)
+    s.line(250, 210, 290, 210, ACCENT)
+
+    # deploy + release
+    s.box(700, 114, 190, 92, "Job deploy", ["GitHub Pages", "<owner>.github.io/", "<repo>/"], size=11.5, stroke=BLUE, tcolor=BLUE)
+    s.line(660, 160, 700, 160, ACCENT)
+    s.box(700, 230, 190, 130, "Job release (tags)", ["build the tag", "GitHub Release:", ".zab + .zpk", "then starts a run on main", "-> stable on the site"],
+          size=11.5, stroke=ORANGE, tcolor=ORANGE)
+    s.path("M 234 331 C 450 400, 600 380, 700 330", ORANGE, 1.6, "5 3", head=True)
+
+    # site
+    s.rect(920, 76, 180, 300, "#0d1a12", LINE, r=12)
+    s.text(1010, 100, "Install page", 14, BLUE, "middle", "bold")
+    s.lines(934, 124, ["index.html:", "  steps, warnings", "  QR stable / dev", "install/stable/", "install/dev/",
+                       "  reticulim-watch.zip", "  *.zab, qr.svg/png", "channels.json"], 11.5)
+    s.line(890, 160, 920, 160, BLUE)
+
+    # install path
+    s.rect(20, 400, 1080, 180, "#0d1a12", LINE, r=12)
+    s.text(36, 424, "INSTALL (the user)", 12, ORANGE, weight="bold")
+    steps = [("Screen", ["install page open on", "a computer or tablet"]),
+             ("Phone: Zepp app", ["Developer Mode -> + -> Scan", "reads zpkd1://...zip"]),
+             ("Zepp app", ["zpkd1 -> https, GET the", "package (sends the", "account token to the host)"]),
+             ("Watch (Bluetooth)", ["Zepp app installs", "Reticulim Watch;", "restart the watch"]),
+             ("Node (BLE, L4)", ["pair once (code on the", "node screen), then the", "app works with the T114"])]
+    x = 36
+    for i, (t, body) in enumerate(steps):
+        s.box(x, 440, 190, 92, t, body, size=11, stroke=ORANGE if i == 2 else LINE, tcolor=ORANGE if i == 2 else ACCENT)
+        if i < len(steps) - 1:
+            s.line(x + 190, 486, x + 214, 486, ACCENT)
+        x += 214
+    s.text(560, 556, "Same mechanism as `zeus preview --local` (a zpkd1:// QR to a .zip of the .zpk); unofficial channel: Zepp can change it.", 11.5, DIM, "middle", italic=True)
+    s.save(os.path.join(OUT, "ci-pipeline.svg"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    pipeline()
     architecture()
     sequence()
     voice()

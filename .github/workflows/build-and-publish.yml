@@ -1,0 +1,198 @@
+# Builds Reticulim Watch on a free GitHub-hosted runner and publishes it for installation by QR code.
+#
+# - A run on the default branch (push, the daily schedule or a manual run) builds two channels:
+#   "dev" (that branch) and "stable" (the newest v* tag, if any), each with npm ci + npm test +
+#   zeus build. No Zepp login is needed for `zeus build`.
+# - The install site (GitHub Pages) gets, per channel, the watch package, the .zab and a QR code
+#   zpkd1://<owner>.github.io/<repo>/install/<channel>/reticulim-watch.zip for the Zepp app's
+#   Developer Mode -> Scan (tools/ci/make_site.py).
+# - A package carries its build time (packageInfo.expiredTime is 48 h), so the site is rebuilt daily.
+# - A pushed v* tag gets a GitHub Release with the .zab and .zpk of that tag; the release job then
+#   starts a run on the default branch, which puts the new stable build on the site. (Tags are not
+#   deployed to Pages directly: the github-pages environment only accepts the default branch.)
+#
+# One-time setup: Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+# Details: README.md, section "Install a ready build by QR code".
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  schedule:
+    - cron: '23 4 * * *' # daily, off the full hour (GitHub delays runs at the start of hours)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-and-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build both channels and the install site
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out (all history and tags)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Tools for the site
+        run: python -m pip install --disable-pip-version-check -r tools/ci/requirements.txt
+
+      - name: Check the site generator
+        run: python -I -B tools/ci/test_make_site.py
+
+      - name: Pick the refs
+        id: refs
+        run: |
+          stable=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+          echo "dev_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -n "$stable" ]; then echo "stable_sha=$(git rev-list -n 1 "$stable")" >> "$GITHUB_OUTPUT"; fi
+          echo "dev: $(git rev-parse --short HEAD) on $GITHUB_REF_NAME; stable: ${stable:-none}"
+
+      - name: Build the dev channel
+        run: bash tools/ci/build-channel.sh . build/dev
+
+      - name: Build the stable channel
+        if: steps.refs.outputs.stable != ''
+        env:
+          STABLE: ${{ steps.refs.outputs.stable }}
+        run: |
+          git worktree add --detach build/stable-src "$STABLE"
+          bash tools/ci/build-channel.sh build/stable-src build/stable
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Make the install site
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          REPO: ${{ github.repository }}
+          DEV_SHA: ${{ steps.refs.outputs.dev_sha }}
+          STABLE: ${{ steps.refs.outputs.stable }}
+          STABLE_SHA: ${{ steps.refs.outputs.stable_sha }}
+        run: |
+          args=(--out _site --base-url "$BASE_URL" --repo "$REPO" --channel dev build/dev "$GITHUB_REF_NAME" "$DEV_SHA")
+          if [ -n "$STABLE" ]; then args+=(--channel stable build/stable "$STABLE" "$STABLE_SHA"); fi
+          python -I -B tools/ci/make_site.py "${args[@]}"
+          {
+            echo "### Install site"
+            echo "$BASE_URL"
+            echo '```json'
+            cat _site/channels.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the packages as a run artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: reticulim-watch-packages
+          path: build/*/*.zab
+          retention-days: 14
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          include-hidden-files: true
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  release:
+    name: GitHub Release for the pushed tag
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release
+      actions: write  # start the site run on the default branch
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v7
+
+      - name: Check that the tag matches app.json
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('app.json'))['app']['version']['name'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match app.json version $version (expected v$version)"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build the tag
+        run: bash tools/ci/build-channel.sh . build/release
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          version=${TAG#v}
+          zab=$(ls build/release/*.zab)
+          cp "$zab" "build/release/reticulim-watch-$version.zab"
+          python3 -I -B -c '
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = [n for n in z.namelist() if n.endswith(".zpk")]
+              assert len(names) == 1, names
+              open(sys.argv[2], "wb").write(z.read(names[0]))
+          ' "$zab" "build/release/reticulim-watch-$version.zpk"
+          {
+            echo "Reticulim Watch $version for Amazfit Bip 6."
+            echo
+            echo "**Install by QR code:** $SITE (Zepp app → Developer Mode → Scan)."
+            echo "The QR codes live on the site, not here: the site rebuilds the packages every day,"
+            echo "because a package carries a time stamp and may expire."
+            echo
+            echo "Needs a Heltec Mesh Node T114 V2 with the companion firmware:"
+            echo "https://github.com/miramax777/Reticulum_Watch_Node_Mesh_Node_T114"
+            echo
+            echo "Files: \`.zab\` is the full package (\`zeus build\` output), \`.zpk\` the Bip 6 package inside it."
+            echo "What changed: the version table in README.md and the test plan in docs/test-plans/."
+          } > notes.md
+          files=("build/release/reticulim-watch-$version.zab" "build/release/reticulim-watch-$version.zpk")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --title "Reticulim Watch $version" --notes-file notes.md --verify-tag
+          fi
+
+      - name: Put the new stable build on the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run build-and-publish.yml --ref "$BRANCH"

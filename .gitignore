@@ -1,4 +1,9 @@
 node_modules/
 dist/
+# CI outputs (tools/ci) and Python caches
+build/
+_site/
+.venv-ci/
+__pycache__/
 .DS_Store
 .idea

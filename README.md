@@ -19,6 +19,12 @@ The watch is the screen, keyboard, microphone and compass. The phone is needed o
 > firmware does not work** with this app (see [section 12.2](#122-the-node-hardware-and-firmware)). Flash the companion
 > firmware first, then install the app ([section 11](#11-build-and-install-macos-linux-windows)).
 
+> **Install without building.** Ready builds are published on the install page
+> **<https://miramax777.github.io/Reticulum_Watch_ZephOS/>**: scan a QR code with the Zepp app
+> (*Developer Mode → Scan*) and the app is installed on the watch. It is rebuilt automatically after every change and once a day.
+> Read the notes first ([section 11.1](#111-install-a-ready-build-by-qr-code-no-build-needed)): it is an unofficial
+> channel, and the Zepp app sends your account token to the host of the file.
+
 > **Status (23 Dec 2026).** Version **0.12.1** (`app.json` code 33). Everything up to **0.12.0** was
 > verified on real hardware (Bip 6 + T114 + Sideband on a Mac). 0.12.1 is written and passes
 > `npm test` (66 checks) but has **not been checked on the watch yet**
@@ -46,7 +52,7 @@ The watch is the screen, keyboard, microphone and compass. The phone is needed o
 8. [Autonomy and power](#8-autonomy-and-power)
 9. [Bluetooth link details](#9-bluetooth-link-details)
 10. [Data, storage and security](#10-data-storage-and-security)
-11. [Build and install](#11-build-and-install-macos-linux-windows)
+11. [Build and install](#11-build-and-install-macos-linux-windows) · [install by QR code](#111-install-a-ready-build-by-qr-code-no-build-needed) · [build pipeline](#119-the-build-pipeline-github-actions-for-maintainers)
 12. [Compatibility: watch models and the node](#12-compatibility-watch-models-and-the-node)
 13. [Repository layout](#13-repository-layout)
 14. [Tests and test plans](#14-tests-and-test-plans)
@@ -440,6 +446,10 @@ The watch is therefore the only place with chat history. Backups/export (via the
 - **Blocklist** on the node: full silence toward the blocked address.
 - **Privacy:** positions are personal data. The app warns before turning GPS on; telemetry precision can be reduced (~100 m, ~1 km); a beacon only goes to recipients you added.
 - **Data on the watch is stored unencrypted** in the app's data folder.
+- **Installing by QR code** (11.1): the Zepp app sends your Zepp account token to whatever host serves the package of a
+  Developer-Mode QR code. The install page is hosted by GitHub Pages; only scan such codes from hosts you trust.
+- **Builds come from public CI.** The packages on the install page are built by GitHub Actions from the public sources
+  (the commit is shown next to each QR code and in `channels.json`); no secrets are involved.
 
 ---
 
@@ -448,6 +458,15 @@ The watch is therefore the only place with chat history. Backups/export (via the
 What gets built here is the **watch mini app**. The node needs its own build: the
 [companion firmware](https://github.com/miramax777/Reticulum_Watch_Node_Mesh_Node_T114) has its own build and flash
 instructions. The watch app works with any node that implements [`docs/PROTOCOL.md`](docs/PROTOCOL.md); today that is only this firmware.
+
+There are two ways to get the app onto the watch:
+
+| Way | Who it is for | Needs |
+| --- | --- | --- |
+| **Ready build by QR code** ([11.1](#111-install-a-ready-build-by-qr-code-no-build-needed)) | anyone | the Zepp app with Developer Mode; nothing on a computer except a screen to show the QR code |
+| **Build it yourself** ([11.2](#112-what-you-need-to-build-all-systems)–[11.6](#116-installing-a-self-built-app-step-by-step-all-systems)) | developers, testers of local changes | Node.js 22, a Zepp developer account, `zeus preview` |
+
+How the ready builds are made: [11.9](#119-the-build-pipeline-github-actions-for-maintainers).
 
 ### 11.0 First the node
 
@@ -458,9 +477,40 @@ instructions. The watch app works with any node that implements [`docs/PROTOCOL.
 3. Check that the node is alive: its screen lights up on a short press of *USER*, and it advertises over BLE as **RNode Reticulim**.
 4. Set the LoRa parameters to match your Reticulum peers (frequency, bandwidth, SF, CR) on the node's USB console, or later from the watch under *Settings → Remote node*.
 
-Then build and install the watch app as below, and pair ([section 3.1](#31-pairing-once)).
+Then install the watch app (a ready build, 11.1, or your own, 11.2–11.6) and pair ([section 3.1](#31-pairing-once)).
 
-### 11.1 What you need (all systems)
+### 11.1 Install a ready build by QR code (no build needed)
+
+[![Build and publish](https://github.com/miramax777/Reticulum_Watch_ZephOS/actions/workflows/build-and-publish.yml/badge.svg)](https://github.com/miramax777/Reticulum_Watch_ZephOS/actions/workflows/build-and-publish.yml)
+
+A GitHub Actions workflow builds the app after every change and once a day, and publishes it on the **install page**:
+
+> **Install page: <https://miramax777.github.io/Reticulum_Watch_ZephOS/>**
+
+| Channel | Built from | For |
+| --- | --- | --- |
+| **Stable** | the newest release tag `v*` (for example `v0.12.1`) | everyone; appears after the first release tag |
+| **Development** | the newest commit on `main` | trying the newest changes; may be unfinished or broken |
+
+**Steps**
+
+1. **The node first:** a T114 with the companion firmware ([11.0](#110-first-the-node)). Without it the app can do nothing.
+2. **Phone:** Zepp app installed, the Bip 6 bound to it, Bluetooth on.
+3. **Phone, once:** switch on Developer Mode: *Profile → Settings → About*, tap the Zepp logo 7 times until a pop-up confirms it.
+4. **Computer or tablet:** open the install page. (The QR code must be shown on another screen: the phone's camera scans it.)
+5. **Phone:** *Profile → your Bip 6 → Developer Mode* (at the bottom of the device page) → **+** → **Scan** → scan the QR code of the channel you want. Keep Bluetooth on until the watch shows the app as installed.
+6. **Watch:** fully restart it (bottom button 5 s → *Restart*), open *Reticulim Watch* and pair with the node ([3.1](#31-pairing-once)).
+7. **Updating later:** scan again. The new build **replaces** the installed one and **wipes the app's data** (chats, aliases, positions, settings); the Bluetooth pairing stays, so re-selecting the node needs no code.
+
+**What to know before you scan**
+
+- **An unofficial channel.** This is the Zepp app's Developer Mode, not the Zepp app store. It is how `zeus preview` works for developers, and the watch-face community uses the same direct links, but Zepp can change it: Zepp app 10.8.0 refused such links and 10.8.5 accepted them again.
+- **Your Zepp account token goes to the file's host.** When it downloads the package of a QR code, the Zepp app sends the account token (`Apptoken` header) to the server that hosts the file. For this page that server is GitHub Pages (`github.io`): GitHub sees the request, this project does not. Scan Developer-Mode QR codes only from hosts you trust.
+- **Packages carry a time stamp.** A build records its time and an `expiredTime` of 48 hours (`packageInfo` in the package). Whether the Zepp app refuses a directly linked package older than that is **not known yet**, so the page is rebuilt every day and a package is never much older than a day. If an install fails, reload the page and scan again.
+- **Same app, both channels.** Stable and Development have the same appId (1198683): installing one replaces the other.
+- **Tested:** the mechanism is the one `zeus preview --local` uses, which works with the Zepp app on Android. The install page itself is new and waits for its first check ([`TEST-PLAN-ci-install.md`](docs/test-plans/TEST-PLAN-ci-install.md)). **iPhone is not tested**; a community report says self-made `zpkd1://` codes behave differently with the iOS Zepp app.
+
+### 11.2 What you need to build (all systems)
 
 | Need | Version | Why |
 | --- | --- | --- |
@@ -475,7 +525,7 @@ Then build and install the watch app as below, and pair ([section 3.1](#31-pairi
 
 npm dependencies (from `package.json`, installed by `npm install`): `@zeppos/zeus-cli` 1.10.0, `@zeppos/device-types` 4.0.0, `@silver-zepp/easy-ble` 1.7.8-e (reference for the BLE write calls; the app calls `@zos/ble` directly). Zeus pulls in `sharp` (native image library).
 
-### 11.2 macOS (verified: this is the maintainer's setup)
+### 11.3 macOS (verified: this is the maintainer's setup)
 ```bash
 # Node 22+ (any of: Homebrew, nvm, fnm, the official installer)
 brew install node@22 git          # or: brew install nvm && nvm install 22
@@ -487,7 +537,7 @@ npm run preview:app                # = zeus preview --local --target bip6 ; a QR
 ```
 Then on the phone: Zepp app → *Profile → Bound devices* → scroll → **Developer Mode** → scan the QR code → the app installs on the watch. Optional macOS-only helper: `tools/check-macos-nus.sh` (Swift/CoreBluetooth, checks the node's NUS from the Mac; needs Xcode command-line tools).
 
-### 11.3 Linux (not exercised by the maintainer on a desktop; the tests do run on Linux)
+### 11.4 Linux (the CI builds on Ubuntu; not exercised by the maintainer on a desktop)
 ```bash
 # Debian/Ubuntu example; any distro works if Node >= 22 is installed
 sudo apt-get update && sudo apt-get install -y git curl build-essential python3 python3-pip
@@ -500,10 +550,11 @@ npx zeus login
 npm run preview:app
 ```
 Notes:
-- `sharp` ships prebuilt binaries for glibc and musl on x64/arm64. If `zeus preview`/`zeus build` fails with *Could not load the "sharp" module*, run `npm install --include=optional sharp` (on arm64 also `npm install --os=linux --cpu=arm64 sharp`). **This is exactly what happens in the agent's sandbox**, where `npm test` passes but `zeus` cannot start.
+- `sharp` ships prebuilt binaries for glibc and musl on x64/arm64, and `package-lock.json` lists them, so a fresh `npm ci` / `npm install` on Linux gets the right one (verified on 23 Dec 2026: Linux arm64, `npm ci` + `npx zeus build` without any login, 24 s). *Could not load the "sharp" module* means a `node_modules` copied from another system (for example a Mac): delete it and run `npm ci` again, or `npm install --include=optional sharp`.
+- `zeus build` needs no Zepp login; only `zeus preview` (and `zeus bridge`) ask for one.
 - No Bluetooth tools are needed on the PC.
 
-### 11.4 Windows (not tested by the maintainer; expected to work with Zeus CLI's supported setup)
+### 11.5 Windows (not tested by the maintainer; expected to work with Zeus CLI's supported setup)
 ```powershell
 # PowerShell. Node 22+ via winget, nvm-windows or the official installer
 winget install OpenJS.NodeJS      # check: node -v  (must be >= 22)
@@ -520,7 +571,7 @@ Notes:
 - If `npx zeus` is not found, install Zeus globally: `npm i -g @zeppos/zeus-cli`; the Zepp docs have an environment FAQ for Windows path/permission problems.
 - The macOS shell script `tools/check-macos-nus.sh` does not apply; the Python helpers need `python -m pip install pillow` and a DejaVu font (see section 18).
 
-### 11.5 Installing, step by step (all systems)
+### 11.6 Installing a self-built app, step by step (all systems)
 1. Phone: **Bluetooth on**, Zepp app open, the Bip 6 connected, Developer Mode on.
 2. If the app is open in *Scheduled check* mode on the watch, leave it with *Exit* first.
 3. Computer: `npm run preview:app`, choose nothing (the target is preset), wait for the QR code.
@@ -529,7 +580,7 @@ Notes:
 6. **Fully restart the watch** (bottom button 5 s → *Restart*). Always, after every install.
 7. Open *Reticulim Watch*. If the installation wiped the saved node, the main screen says *No node*: *Settings → Device pairing → Search → RNode Reticulim*. The bond is still on the watch, so there is **no code** this time. Only a brand-new pairing needs the code and the "first pairing after a full reboot" rule.
 
-### 11.6 Other commands
+### 11.7 Other commands
 | Command | What it does |
 | --- | --- |
 | `npm test` | runs all `test/*.test.mjs` with `node --test`; the page tests run the whole UI against mocked `@zos/*` modules and a scripted node |
@@ -538,8 +589,10 @@ Notes:
 | `npm run preview:gatt` / `build:gatt` | the diagnostic app in `gatt/` (appId 1198684): not needed any more |
 | `python3 -I tools/make_assets.py` | regenerates icon, corner/arrow PNGs, click and sample audio (needs Pillow and ffmpeg) |
 | `python3 -I tools/docs/make_diagrams.py`, `make_mockups.py` | regenerates `docs/img` |
+| `bash tools/ci/build-channel.sh . build/dev` | what the CI does for one channel: `npm ci`, `npm test`, `zeus build`, copies the new `.zab` to `build/dev` |
+| `python3 -I tools/ci/make_site.py …`, `python3 -I tools/ci/test_make_site.py` | makes the install site from built packages / checks the generator (needs `pip install -r tools/ci/requirements.txt`); see 11.9 |
 
-### 11.7 Troubleshooting
+### 11.8 Troubleshooting
 | Symptom | Cause / cure |
 | --- | --- |
 | `zeus` fails with *Could not load "sharp"* | Platform binary for `sharp` missing: `npm install --include=optional sharp` (see Linux notes) |
@@ -550,7 +603,89 @@ Notes:
 | Voice upload says `ERR VOICE BUSY` | The node is still transcoding the previous message; the watch retries after 15 s |
 | Voice upload fails with `ERR VOICE CRC` / `TIMEOUT` | Bytes lost in the air link; *Record again* or *Retry*; run *Voice: test → Test Bluetooth* once |
 | Recording says "microphone did not start" | Permission `device:os.mic` missing (must be in `app.json`) or the system dialog was dismissed |
-| Everything is gone after an update | `zeus preview` re-install wipes the app's data folder (see section 10) |
+| Everything is gone after an update | Every re-install (`zeus preview` or a QR code from the install page) wipes the app's data folder (see section 10) |
+| QR from the install page: the Zepp app reports a download or install error | Reload the page and scan again (the package may be older than the daily rebuild); check that Developer Mode is on and the phone is online; look at the workflow's last run under *Actions* (a failed or disabled run means the page holds old packages) |
+| The install page shows *404* | The workflow has not deployed yet, or Pages is not set to *GitHub Actions* (11.9, one-time setup) |
+
+### 11.9 The build pipeline (GitHub Actions, for maintainers)
+
+![Build pipeline](docs/img/ci-pipeline.svg)
+
+The workflow [`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml) runs on GitHub-hosted
+`ubuntu-latest` runners, which are free for public repositories. It needs **no secrets**: `zeus build` works without a Zepp login.
+
+| Trigger | What the run does |
+| --- | --- |
+| push to `main` | builds **dev** (that commit) and **stable** (the newest `v*` tag, if any), each with `npm ci` → `npm test` → `zeus build`; makes the site; deploys it to GitHub Pages |
+| every day at 04:23 UTC | the same, so the packages on the site get a fresh time stamp (see the 48-hour note in 11.1) |
+| manual: *Actions → Build and publish → Run workflow* | the same |
+| push of a tag `vX.Y.Z` | checks that the tag equals `v` + `version.name` in `app.json`; builds the tag; creates (or updates) the GitHub Release with `reticulim-watch-X.Y.Z.zab` and `.zpk`; then starts a run on `main`, which puts the new stable build on the site |
+
+Tag runs do not deploy the site themselves: GitHub's `github-pages` environment accepts only the default branch, hence the follow-up run.
+
+**What the site contains** (made by [`tools/ci/make_site.py`](tools/ci/make_site.py)):
+
+```
+https://<owner>.github.io/<repo>/
+├── index.html                       the install page: steps, warnings, a QR code per channel
+├── channels.json                    version, commit, package time stamp and links of each channel
+└── install/<stable|dev>/
+    ├── reticulim-watch.zip          the Bip 6 package: the .zpk taken out of the .zab,
+    │                                served as .zip exactly like `zeus preview --local` serves it
+    ├── reticulim-watch-<ver>.zab    the full zeus build output
+    ├── qr.svg, qr.png               zpkd1://<owner>.github.io/<repo>/install/<channel>/reticulim-watch.zip
+    └── channel.json
+```
+
+The Zepp app turns `zpkd1://` into `https://`, downloads the file and installs it, which is the same path `zeus preview --local`
+takes (it serves the same `.zip` from the computer and prints a `zpkd1://<LAN IP>:<port>/…` QR code). The QR codes point to
+fixed addresses, so they stay valid; what changes behind them is the package.
+
+**One-time setup of the repository**
+
+1. Push the repository, including `.github/workflows/`, to GitHub. The default branch must be `main`.
+2. *Settings → Pages → Build and deployment → Source:* **GitHub Actions**.
+3. *Actions → Build and publish → Run workflow* (or push a commit). After about 3–5 minutes the page is live at
+   `https://<owner>.github.io/<repo>/`; the run summary shows the address and `channels.json`.
+
+**Releasing a version** (after the usual steps: `app.json` version, `docs/DEVLOG.ru.md`, the table in section 15, a test plan):
+
+```bash
+git push origin main
+git tag v0.12.2            # must equal "v" + app.json version.name
+git push origin v0.12.2    # -> GitHub Release, then the site's stable channel updates
+```
+
+Only tag finished versions: the newest `v*` tag (by version order) becomes *stable*, pre-release names included.
+
+**Things that can go wrong**
+
+- **The daily run stops after 60 quiet days.** In a public repository GitHub disables scheduled workflows when the repository
+  has had no activity for 60 days. The site then keeps the last packages, which get older than 48 hours. Re-enable the
+  workflow under *Actions* or push a commit.
+- **Zeus fetches its device list from Zepp** at the start of a build. If Zepp's servers are unreachable, the run fails and the
+  site keeps the previous packages; run the workflow again later.
+- **Zeus's notice about "intermediate products".** `zeus build` prints that a package with intermediate products (the
+  `.ip-package` inside the `.zab`) authorises Zepp to repackage it for other devices. That concerns packages given to Zepp
+  (the store); the site serves the `.zpk` for the QR code and offers the `.zab` as a download. The `.ip-package` holds the
+  project's source files, docs included (about 1 MB), which is why the `.zab` is larger than the `.zpk` (240 KB); the
+  sources are public anyway. `zeus prune --ip` would strip it.
+- Each run takes about 3–5 minutes (two `npm ci`, two builds). Run artifacts (the `.zab` files) are kept for 14 days; releases keep theirs.
+
+**Run it locally** (Linux or macOS):
+
+```bash
+bash tools/ci/build-channel.sh . build/dev
+python3 -m venv .venv-ci && .venv-ci/bin/pip install -r tools/ci/requirements.txt
+.venv-ci/bin/python -I tools/ci/test_make_site.py
+.venv-ci/bin/python -I tools/ci/make_site.py --out _site --base-url https://example.github.io/Reticulum_Watch_ZephOS/ \
+    --channel dev build/dev main "$(git rev-parse HEAD)"
+open _site/index.html      # or xdg-open
+```
+
+The Zepp app store is still the friendlier way for people (no Developer Mode). Submission is manual (the store reviews
+every version, 1–5 working days, with a privacy statement and 360 × 360 screenshots), so it is not part of the pipeline;
+the release `.zab` is the file to submit.
 
 ---
 
@@ -607,10 +742,13 @@ The watch is only as good as the node behind it. The app needs a node that runs 
 ├── lib/                                app code (see section 2.2)
 ├── assets/bip6/                        icon, arrows, corner images, click.mp3, voice test sounds
 ├── test/                               node --test suites (66 checks) + PacketLogger summary test
+├── .github/workflows/
+│   └── build-and-publish.yml           CI: build, tests, install site on GitHub Pages, releases (section 11.9)
 ├── tools/
 │   ├── make_assets.py                  reproducible PNG/MP3 assets
 │   ├── check-macos-nus.sh, *.swift     Mac-side checks of the node's BLE link
 │   ├── summarize-pairing.py            SMP summary of a PacketLogger capture
+│   ├── ci/                             build-channel.sh, make_site.py (+ its test), requirements.txt
 │   └── docs/                           generators of the pictures in docs/img
 ├── gatt/                               old diagnostic app (appId 1198684)
 ├── docs/
@@ -631,7 +769,8 @@ The node firmware is not a subfolder or submodule of this repository: clone
 ## 14. Tests and test plans
 
 - `npm test` runs `test/*.test.mjs` with Node's built-in runner: link state machine, sync, chats, keyboard, settings, i18n, voice tools, node configuration rules and **whole-page tests** (`app-page`, `app-chat`, `app-menu`) that execute the UI against mocked `@zos/*` modules and a "scripted node". All 66 checks pass (22 Dec 2026).
-- `zeus build` cannot run in the agent's sandbox (no `sharp` for linux-arm64); building and installing is done on the Mac.
+- **The CI runs the same checks on every build** (section 11.9): `npm test` for each channel and `tools/ci/test_make_site.py` for the site generator; a failing check stops the run and the site keeps the previous packages.
+- `zeus build` runs on Linux too after a fresh `npm ci` (verified 23 Dec 2026). Installing self-built versions is still done from the Mac with `zeus preview --local`.
 - **Test plans** live in [`docs/test-plans/`](docs/test-plans/): one per version, each with the install steps, numbered steps (window/device → exact command → expected result) and a *What to send* list. There are plans for most versions from 0.7.0 to 0.12.1 (not every patch version has one), plus `voice-1a` / `voice-1b` for the node's voice path.
 
 ---
@@ -662,6 +801,7 @@ The firmware side of each step (and the node's own test plans, such as voice 1a/
 
 **Known limitations**
 - **Only with the companion node firmware** on a Heltec T114 V2 ([section 12.2](#122-the-node-hardware-and-firmware)); there is no direct mode without a node.
+- **Not in the Zepp app store.** Ready builds install through the Zepp app's Developer Mode (11.1), an unofficial channel that Zepp can change; whether directly linked packages expire after 48 hours, and whether it works with the iOS Zepp app, is still open.
 - **Quiet own-voice playback** on the watch (raw take ≈ 11 dB quieter than what the receiver hears).
 - **No voice or files from Sideband to the watch** yet; the node does not store text-less messages, and the node → watch path is 20-byte notifications.
 - **One fresh pairing per watch boot** (a Bip 6 quirk): after any failed pairing, restart the watch.
@@ -676,6 +816,7 @@ The firmware side of each step (and the node's own test plans, such as voice 1a/
 1. Check 0.12.1 on the watch.
 2. **Node → watch audio path** (Codec2 → MP3 on the node, a faster node → watch file transfer, incoming voice bubble, correct loudness for own voice). Needs protocol work in both repositories.
 3. Transcode while receiving (hides ~10 s); files/pictures (ceiling 2 MB; LoRa makes this slow); chat storage on the node's external flash (W25Q128 planned); export through the Side Service.
+4. Check the QR install page on a phone ([`TEST-PLAN-ci-install.md`](docs/test-plans/TEST-PLAN-ci-install.md)), then consider submitting stable versions to the Zepp app store.
 
 ---
 
@@ -733,4 +874,8 @@ Sources used for the facts in this document:
 
 - Zepp OS developer documentation, [Zeus CLI](https://docs.zepp.com/docs/guides/tools/cli/), checked 23 Dec 2026
 - Zepp OS developer documentation, [Device basic information](https://docs.zepp.com/docs/reference/related-resources/device-list/), checked 23 Dec 2026
+- Zepp OS developer documentation, [How to submit an App](https://docs.zepp.com/docs/distribute/) and [Zepp App Developer Mode](https://docs.zepp.com/docs/guides/tools/zepp-app/), checked 23 Dec 2026
+- How the Zepp app handles `zpkd1://` QR codes (https, the `Apptoken` header): [zepplin wiki, "Zepp App & QR codes"](https://zff.dev/ysfchn/zepplin/wiki/Zepp-App-%26-QR-codes); direct links in Zepp app 10.8.x: [Amazfit Watch faces forum](https://amazfitwatchfaces.com/forum/viewtopic.php?t=3873); iOS behaviour and 7-day `zeus preview` codes: [raetha/zepp-devkit](https://github.com/raetha/zepp-devkit)
+- GitHub Docs, [disabling and enabling a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows) (scheduled workflows stop after 60 days without activity)
+- The Zeus CLI 1.10.0 sources in `node_modules/@zeppos/zeus-cli` (login only for `preview`/`bridge`; what `preview --local` serves)
 - This repository: `HANDOFF.md`, `docs/PROTOCOL.md`, `app.json`, `package.json`, `lib/*`, `docs/test-plans/*`

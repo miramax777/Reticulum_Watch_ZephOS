@@ -93,7 +93,7 @@
 
 **Прочее**
 - Системная клавиатура Bip 6 — только латиница. Офлайн-голосового ввода на русском нет.
-- `zeus build` в песочнице агента не работает (модуль `sharp`). Собирает и ставит пользователь на Mac.
+- `zeus build` works in the agent's sandbox after a fresh `npm ci` in a copy under `/tmp` (verified 23 Dec 2026, 24 s, no login); the repository's own `node_modules` was installed on the Mac and lacks the Linux `sharp` binary. Installing on the watch is still done by the user (`npm run preview:app` on the Mac, or the QR install page, section 11).
 - В тестах mock-таймеры Node запускают таймер, поставленный внутри таймера, только на следующем `tick`: тики идут шагами по 10 мс.
 - У `NodeLink` есть `forget()` — забыть сохранённую ноду и отключиться. Одноимённый метод тихо перекрывает его: 0.11.4 чуть не забывал ноду. Перед добавлением метода проверять имя.
 
@@ -172,3 +172,11 @@
 
 - `docs/DEVLOG.ru.md` — журнал по версиям 0.4.0 → 0.12.1 с причинами решений (бывший `README.md`).
 - Все прежние планы проверок — `docs/test-plans/` (переведены на английский, пути к приложению исправлены). Русские оригиналы и общий старый `HANDOFF.md` (часы + нода) — в репозитории ноды (`docs/test-plans/`, `HANDOFF.md`). Папка `~/Documents/ChatGPT/Reticulim/` — архив, пользователь собирается её удалить.
+
+## 11. CI and the QR install page (added 23 Dec 2026)
+
+- `.github/workflows/build-and-publish.yml`: on push to `main`, daily at 04:23 UTC and on manual runs it builds two channels, **dev** (`main`) and **stable** (newest `v*` tag), each `npm ci` → `npm test` → `zeus build` (`tools/ci/build-channel.sh`), then `tools/ci/make_site.py` makes the GitHub Pages site: per channel `install/<ch>/reticulim-watch.zip` (the `.zpk` from the `.zab`, the same file `zeus preview --local` serves), the `.zab`, a QR code `zpkd1://miramax777.github.io/Reticulum_Watch_ZephOS/install/<ch>/reticulim-watch.zip`, `channel.json`; plus `index.html` and `channels.json`. A pushed tag `vX.Y.Z` (must equal `app.json` `version.name`) gets a GitHub Release with `.zab` + `.zpk`, then the release job starts a run on `main` (tags cannot deploy to the `github-pages` environment). No secrets.
+- Facts behind it: Zeus asks for a login only for `preview`/`bridge` (`utils/pre-check.js`); `preview --local` serves the `.zpk` as `.zip` and prints `zpkd1://<ip>:<port>/…`; the Zepp app turns `zpkd1` into `https` and sends the user's `Apptoken` to that host (zepplin wiki). Package `packageInfo` has `timeStamp` + `expiredTime` 172800 (48 h): unknown whether enforced for direct links, hence the daily rebuild. GitHub disables scheduled workflows in public repos after 60 days without activity.
+- Open (TEST-PLAN-ci-install.md): first install from the page on Android; whether a package older than 48 h is refused; iOS.
+- When the build changes (new files the app needs, other targets in `app.json`), check `tools/ci/` still works: `python3 -I tools/ci/test_make_site.py` and the README section 11.9 recipe. `make_site.py` refuses a `.zab` with more than one `.zpk` (one target only, like `preview --local`).
+- All new text in this repository is English (the user's rule of 23 Dec 2026); this HANDOFF, `CLAUDE.md` and `docs/DEVLOG.ru.md` are still Russian and wait for a translation.

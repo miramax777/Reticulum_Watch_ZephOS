@@ -11,5 +11,6 @@
 - Общение — на русском. Существующие файлы — только правкой (Edit), не перезаписью целиком.
 - После изменений: `npm test` из корня, все проверки должны проходить. Новая версия — `app.json` (code +1, name), запись в `docs/DEVLOG.ru.md`, строка в таблице версий `README.md` (раздел 15), план `docs/test-plans/TEST-PLAN-<версия>.md` **на английском** (русские надписи — в «» с переводом), отдать пользователю файлом (см. HANDOFF, раздел 6).
 - Собирает и ставит пользователь: `npm run preview:app` + QR в Zepp. После установки — полная перезагрузка часов.
+- CI (since 23 Dec 2026): `.github/workflows/build-and-publish.yml` + `tools/ci/` build every push to `main` and every `v*` tag and publish the QR install page (GitHub Pages). A release = tag `v<app.json version.name>`. Details: HANDOFF section 11, README section 11.9.
 - Git в подключённой папке — только `git --no-optional-locks …`.
 - Всё, что меняет протокол, — записка пользователю для чата ноды.
