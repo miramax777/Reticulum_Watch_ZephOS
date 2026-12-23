@@ -1,0 +1,33 @@
+{
+  "configVersion": "v2",
+  "app": {
+    "appId": 1198683,
+    "appName": "Reticulim Watch",
+    "appType": "app",
+    "version": { "code": 33, "name": "0.12.1" },
+    "icon": "icon.png",
+    "vender": "Reticulim",
+    "description": "Reticulim client for the T114 node over secure BLE"
+  },
+  "permissions": ["device:os.ble", "device:os.alarm", "device:os.notification", "device:os.geolocation",
+    "device:os.compass", "device:os.mic"],
+  "runtime": { "apiVersion": { "compatible": "3.0", "target": "3.0", "minVersion": "3.0" } },
+  "targets": {
+    "bip6": {
+      "module": { "page": { "pages": ["page/index"] } },
+      "platforms": [
+        { "name": "Pamir", "deviceSource": 9765120 },
+        { "name": "PamirW", "deviceSource": 9765121 },
+        { "name": "PamirW64", "deviceSource": 10158337 }
+      ],
+      "designWidth": 390
+    }
+  },
+  "defaultLanguage": "en-US",
+  "i18n": {
+    "en-US": { "appName": "Reticulim Watch" },
+    "ru-RU": { "appName": "Reticulim Watch" },
+    "uk-UA": { "appName": "Reticulim Watch" },
+    "de-DE": { "appName": "Reticulim Watch" }
+  }
+}
