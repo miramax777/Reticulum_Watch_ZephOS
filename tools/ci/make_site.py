@@ -7,7 +7,8 @@
         --channel stable build/stable v0.12.1 <commit sha> \
         --channel dev build/dev main <commit sha>
 
-Each channel directory holds exactly one .zab written by `zeus build`. For every channel the site
+Each channel directory holds exactly one .zab built in Zeus's preview mode (tools/ci/build-preview.cjs;
+the Zepp app refuses a `zeus build` package from a QR code). For every channel the site
 gets the watch package (the .zpk inside the .zab, served as a .zip like `zeus preview --local`
 does), the .zab itself, a QR code with a `zpkd1://` link to the package, and channel.json.
 The Zepp app (Developer Mode -> Scan) turns `zpkd1://` into `https://`, downloads the package
@@ -76,6 +77,13 @@ def read_package(zab_path):
     }
 
 
+def check_mode(zab_name, mode):
+    """The Zepp app installs a directly linked package only if it was built in preview mode."""
+    if mode != "preview":
+        raise SiteError(f"{zab_name}: built in mode {mode!r}; the Zepp app refuses such a package from a QR code "
+                        f"(\"Only preview packages are supported\"). Build it with tools/ci/build-preview.cjs")
+
+
 def check_ref(channel, ref, version_name):
     """A stable build must come from the tag v<version name of app.json>."""
     if channel != "stable":
@@ -110,6 +118,7 @@ def write_channel(out, base_url, repo, channel, folder, ref, sha):
     import segno  # only needed when writing
 
     pkg = read_package(find_zab(folder))
+    check_mode(pkg["zab_name"], pkg["mode"])
     check_ref(channel, ref, pkg["version_name"])
     https, zpkd1 = links(base_url, channel)
     target = os.path.join(out, "install", channel)
@@ -130,6 +139,7 @@ def write_channel(out, base_url, repo, channel, folder, ref, sha):
         "ref": ref,
         "commit": sha,
         "commit_url": f"https://github.com/{repo}/commit/{sha}" if repo and sha else "",
+        "package_mode": pkg["mode"],
         "package_stamp": pkg["stamp"],
         "package_stamp_utc": utc(pkg["stamp"]),
         "package_expires_after_s": pkg["expires_after_s"],

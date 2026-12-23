@@ -360,8 +360,8 @@ def pipeline():
     # build job
     s.rect(290, 76, 370, 300, "#0d1a12", LINE, r=12)
     s.text(475, 100, "Job build (ubuntu-latest)", 14, ACCENT, "middle", "bold")
-    s.box(306, 114, 166, 92, "dev channel", ["checkout main", "npm ci", "npm test (66 checks)", "zeus build -> .zab"], size=11)
-    s.box(480, 114, 166, 92, "stable channel", ["newest v* tag", "(git worktree)", "npm ci, npm test,", "zeus build -> .zab"], size=11)
+    s.box(306, 114, 166, 92, "dev channel", ["checkout main", "npm ci", "npm test (66 checks)", "preview build -> .zab"], size=11)
+    s.box(480, 114, 166, 92, "stable channel", ["newest v* tag", "(git worktree)", "npm ci, npm test,", "preview build -> .zab"], size=11)
     s.box(306, 216, 340, 72, "tools/ci/make_site.py", ["each .zab -> its .zpk -> install/<ch>/reticulim-watch.zip",
                                                        "QR: zpkd1://<owner>.github.io/<repo>/install/<ch>/…",
                                                        "index.html, channels.json"], size=11)
@@ -371,7 +371,7 @@ def pipeline():
     # deploy + release
     s.box(700, 114, 190, 92, "Job deploy", ["GitHub Pages", "<owner>.github.io/", "<repo>/"], size=11.5, stroke=BLUE, tcolor=BLUE)
     s.line(660, 160, 700, 160, ACCENT)
-    s.box(700, 230, 190, 130, "Job release (tags)", ["build the tag", "GitHub Release:", ".zab + .zpk", "then starts a run on main", "-> stable on the site"],
+    s.box(700, 230, 190, 130, "Job release (tags)", ["build the tag twice", "GitHub Release: store .zab", "+ preview .zpk", "then starts a run on main", "-> stable on the site"],
           size=11.5, stroke=ORANGE, tcolor=ORANGE)
     s.path("M 234 331 C 450 400, 600 380, 700 330", ORANGE, 1.6, "5 3", head=True)
 
@@ -396,7 +396,8 @@ def pipeline():
         if i < len(steps) - 1:
             s.line(x + 190, 486, x + 214, 486, ACCENT)
         x += 214
-    s.text(560, 556, "Same mechanism as `zeus preview --local` (a zpkd1:// QR to a .zip of the .zpk); unofficial channel: Zepp can change it.", 11.5, DIM, "middle", italic=True)
+    s.text(560, 556, "Same mechanism as `zeus preview --local`: a zpkd1:// QR to a preview-mode .zpk (a production package is refused); "
+           "unofficial channel.", 11.5, DIM, "middle", italic=True)
     s.save(os.path.join(OUT, "ci-pipeline.svg"))
 
 

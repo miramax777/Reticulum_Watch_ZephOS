@@ -1,7 +1,13 @@
 # Test plan: CI build and the QR install page
 
+> **Round 2 (23 Dec 2026).** Round 1 got through 0–C, then D3 failed: the Zepp app said *"Only preview packages are supported"*
+> and did not install. Cause: the pipeline built with `zeus build` (production mode); the Zepp app installs linked packages
+> only in preview mode. Fixed: the pipeline now builds in preview mode (`tools/ci/build-preview.cjs`).
+> **For round 2:** do A1 and A3 (commit and push the fix; A2 too if you have not done it yet), then B1–B2, then C1 with one
+> more check, then D from D1. Step 0 is done already.
+
 What we check:
-1. **The workflow runs on GitHub**: it builds the app with `npm ci` + `npm test` + `zeus build` on a free runner and deploys the install page to GitHub Pages.
+1. **The workflow runs on GitHub**: it builds the app with `npm ci` + `npm test` + a preview-mode build on a free runner and deploys the install page to GitHub Pages.
 2. **Install by QR code from the page** works on the phone: the Zepp app (Developer Mode → Scan) downloads the package from `github.io` and installs it on the watch, and the installed app works with the node.
 3. **The 48-hour question** (optional, takes 3 days): whether the Zepp app refuses a package whose build time stamp is older than 48 hours.
 4. **The release path**: a tag `v0.12.1` gives a GitHub Release and the *Stable* channel on the page.
@@ -67,6 +73,9 @@ Expected:
 **C2. Browser:** click the link *package for the QR (reticulim-watch.zip)*.
 Expected: a file `reticulim-watch.zip` of about 240 KB downloads.
 
+**C3. Browser:** open `https://miramax777.github.io/Reticulum_Watch_ZephOS/install/dev/channel.json`.
+Expected: the line `"package_mode": "preview"` (round 1 had no such line: its package was a production build).
+
 ## D. Install from the page
 
 **D1. Watch:** if Reticulim Watch is open in the *Scheduled check* mode («Проверка по расписанию»), leave it with «Выйти» (Exit).
@@ -74,7 +83,7 @@ Expected: a file `reticulim-watch.zip` of about 240 KB downloads.
 **D2. Phone:** Bluetooth on. Zepp app → *Profile* → the Bip 6 → **Developer Mode** → **+** → **Scan**.
 
 **D3. Phone:** scan the QR code of the *Development* card on the Mac's screen.
-Expected: the Zepp app downloads and installs the app; the watch shows the installation. Write down any message the Zepp app shows (exact text), also if it fails.
+Expected: the Zepp app downloads and installs the app; the watch shows the installation. No *"Only preview packages are supported"* any more. Write down any message the Zepp app shows (exact text), also if it fails.
 
 **D4. Phone:** Bluetooth off. **Watch:** full restart (bottom button 5 s → «Перезапуск», Restart).
 
@@ -112,6 +121,10 @@ Expected: the box *No stable release yet* is gone; a card *Stable · 0.12.1* (bu
 
 **F2.** Wait 3 days. While the workflow is disabled nothing rebuilds the page, pushes included.
 
+**F2a. Watch, 3 days later, before F3:** open Reticulim Watch (the copy installed in D).
+Expected: it still opens and connects. (A preview package carries the 48-hour stamp; this shows whether an *installed*
+preview app keeps working after it. Write down if the watch says the app expired or refuses to start it.)
+
 **F3. Phone, 3 days later (more than 48 h after the stamp of F1):** scan the *Stable* QR code as in D2–D3.
 Expected: one of two outcomes, both are useful:
 - it installs → the 48-hour stamp is not enforced for direct links (the daily rebuild is then only a precaution);
@@ -126,4 +139,4 @@ Expected: one of two outcomes, both are useful:
 - D3: what the Zepp app showed (exact text), whether the watch installed the app.
 - D5–D7: whether the app started and connected to the node.
 - E2–E4: whether the release and the *Stable* card appeared.
-- F3 (when done): installed or refused, with the exact message.
+- F2a and F3 (when done): whether the installed app still starts after 3 days; whether the old package installed or was refused, with the exact message.

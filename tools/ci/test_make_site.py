@@ -22,10 +22,10 @@ def zip_bytes(files):
     return buf.getvalue()
 
 
-def fake_zab(folder, version="0.12.1", code=33, zpks=1):
+def fake_zab(folder, version="0.12.1", code=33, zpks=1, mode="preview"):
     app_json = json.dumps({"app": {"appId": 1198683, "appName": "Reticulim Watch",
                                    "version": {"code": code, "name": version}},
-                           "packageInfo": {"mode": "production", "timeStamp": 1798025093, "expiredTime": 172800}})
+                           "packageInfo": {"mode": mode, "timeStamp": 1798025093, "expiredTime": 172800}})
     zpk = zip_bytes({"device.zip": zip_bytes({"app.json": app_json}), "app-side.zip": zip_bytes({"app.json": app_json})})
     files = {f"{i:032x}.zpk": zpk for i in range(zpks)}
     files["manifest.json"] = "{}"
@@ -84,6 +84,13 @@ class MakeSiteTest(unittest.TestCase):
         with self.assertRaisesRegex(make_site.SiteError, "does not match"):
             make_site.build_site(self.path("site"), "https://example.github.io/repo/", "",
                                  [("stable", self.path("stable"), "v0.12.0", "d" * 40)])
+
+    def test_production_package_refused(self):
+        # the Zepp app says "Only preview packages are supported" for a `zeus build` package (23 Dec 2026)
+        fake_zab(self.path("dev"), mode="production")
+        with self.assertRaisesRegex(make_site.SiteError, "Only preview packages"):
+            make_site.build_site(self.path("site"), "https://example.github.io/repo/", "",
+                                 [("dev", self.path("dev"), "main", "0" * 40)])
 
     def test_one_device_package_only(self):
         fake_zab(self.path("dev"), zpks=2)

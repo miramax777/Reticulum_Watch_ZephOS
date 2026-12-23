@@ -1,182 +1,184 @@
-# Reticulim Watch — передача контекста (23 декабря 2026)
+# Reticulim Watch — context handoff (23 Dec 2026)
 
-Документ для нового чата, который ведёт **только приложение часов**. Прошивка ноды — в отдельном репозитории `~/IdeaProjects/Reticulum_Watch_Node_Mesh_Node_T114` и в отдельном чате. До 23 декабря оба проекта жили в одной папке `~/Documents/ChatGPT/Reticulim` (`watch/` и `firmware/`). Подробный журнал всех версий и опытов — `docs/DEVLOG.ru.md` (на русском, по версиям, новое в конце; до 23.12 это был `README.md`). `README.md` теперь — публичная документация на английском со схемами (`docs/img`, генераторы в `tools/docs`) и ссылкой на прошивку ноды https://github.com/miramax777/Reticulum_Watch_Node_Mesh_Node_T114.
+This document is for a new chat that handles **only the watch app**. The node firmware lives in a separate repository `~/IdeaProjects/Reticulum_Watch_Node_Mesh_Node_T114` and in a separate chat. Until 23 Dec both projects lived in one folder `~/Documents/ChatGPT/Reticulim` (`watch/` and `firmware/`). The detailed journal of all versions and experiments is `docs/DEVLOG.md` (the version-by-version development journal, newest at the end; until 23 Dec it was `README.md`). `README.md` is now the public documentation in English, with diagrams (`docs/img`, generators in `tools/docs`) and a link to the node firmware https://github.com/miramax777/Reticulum_Watch_Node_Mesh_Node_T114.
 
-Общение с пользователем — **на русском**.
+Talk to the user **in Russian**.
 
-## 1. Что это
+## 1. What this is
 
-**Reticulim Watch** — клиент Reticulum/LXMF на часах **Amazfit Bip 6** (Zepp OS, mini app на JS).
-- appId **1198683**, имя «Reticulim Watch», `app.json`: API_LEVEL 3.0 (compatible/target/min).
-- Платформы Bip 6: Pamir / PamirW / PamirW64, ширина 390.
-- Разрешения: `device:os.ble`, `alarm`, `notification`, `geolocation`, `compass`, `mic`. `device:os.mic` нигде не задокументировано, но без него диктофон не работает.
+**Reticulim Watch** is a Reticulum/LXMF client on the **Amazfit Bip 6** watch (Zepp OS, a mini app in JS).
+- appId **1198683**, name «Reticulim Watch», `app.json`: API_LEVEL 3.0 (compatible/target/min).
+- Bip 6 platforms: Pamir / PamirW / PamirW64, width 390.
+- Permissions: `device:os.ble`, `alarm`, `notification`, `geolocation`, `compass`, `mic`. `device:os.mic` is not documented anywhere, but without it the recorder does not work.
 
-Схема работы: часы ⟷ BLE (NUS, уровень 4) ⟷ нода **Heltec T114** (своя прошивка: microReticulum + LoRa + LXMF) ⟷ LoRa ⟷ сеть Reticulum (Sideband и др.). Телефон в рабочей схеме не участвует: его Bluetooth выключен, включается только для установки приложения.
+How it works: the watch ⟷ BLE (NUS, level 4) ⟷ the **Heltec T114** node (our own firmware: microReticulum + LoRa + LXMF) ⟷ LoRa ⟷ the Reticulum network (Sideband etc.). The phone takes no part in the working setup: its Bluetooth is off and is switched on only to install the app.
 
-**Протокол часы ↔ нода — `docs/PROTOCOL.md`.** Это общий контракт с чатом ноды, копия лежит в их репозитории. Изменения — только по правилу в начале этого файла.
+**The watch ↔ node protocol is `docs/PROTOCOL.md`.** It is a shared contract with the node chat; a copy lives in their repository. Changes only by the rule at the top of that file.
 
-Есть и второе приложение — **диагностический клиент** `gatt/` (appId 1198684, «Reticulum Client GATT»). Им проверяли сопряжение в ноябре, оно больше не нужно. Не трогать.
+There is also a second app, the **diagnostic client** `gatt/` (appId 1198684, «Reticulum Client GATT»). It was used to test pairing in November and is no longer needed. Do not touch it.
 
-## 2. Состояние
+## 2. Status
 
-- **0.12.0 — проверено 22.12** вместе с прошивкой: голосовые в чатах работают («в целом всё прошло нормально и всё работает»).
-- **0.12.1 (код 33) — написано, не проверено.** План — `docs/test-plans/TEST-PLAN-0.12.1.md`. В нём два замечания пользователя к 0.12.0:
-  1. Удержание «Ответить» около секунды давало красный экран «Ошибка: empty file» по-английски. Теперь пустой файл читается ещё раз через 400 мс, потом это «Слишком коротко — держите дольше» на полосе и на языке приложения; порог 1 с.
-  2. Своё голосовое на часах звучит очень тихо при системной громкости 100 %. Причина: часы играют сырую запись микрофона (речь в среднем −32 дБFS). Получатель слышит версию, которую нода выровняла и сжала (−20,8 дБFS, на 11 дБ громче). Усиления у диктофона нет, `Player.setVolume` — это системная громкость, пересжать Opus на JS нельзя. 0.12.1 только пишет громкость часов в журнал (`evVoiceVolume`). Настоящее исправление — проигрывать версию с ноды (раздел 9).
-- Тесты: `npm test` — 66 проверок, все проходят (22.12).
+- **0.12.0 — verified 22 Dec** together with the firmware: voice messages in chats work ("on the whole everything went fine and everything works").
+- **0.12.1 (code 33) — coded, not verified.** Test plan: `docs/test-plans/TEST-PLAN-0.12.1.md`. It addresses two of the user's remarks on 0.12.0:
+  1. Holding «Ответить» (Reply) for about a second gave a red screen «Ошибка: empty file» (Error: empty file), in English. Now an empty file is read once more after 400 ms; after that it is «Слишком коротко — держите дольше» (Too short — hold longer) on the strip and in the app's language; the threshold is 1 s.
+  2. Your own voice message sounds very quiet on the watch at a system volume of 100 %. Cause: the watch plays the raw microphone recording (speech averages −32 dBFS). The recipient hears the version that the node levelled and compressed (−20.8 dBFS, 11 dB louder). The recorder has no gain, `Player.setVolume` is the system volume, and Opus cannot be re-encoded in JS. 0.12.1 only writes the watch volume to the log (`evVoiceVolume`). The real fix is to play the version from the node (section 9).
+- Tests: `npm test` — 66 checks, all pass (22 Dec).
 
-Проверенные этапы (все на часах у пользователя): чаты и синхронизация входящих (0.7.0), главный экран, автономность, маяк (0.8.x), позиции, «Где», радар, компас (0.9.x), лаборатория голоса (0.10.x), скорость Bluetooth (0.11.x), голосовые в чатах (0.12.0).
+Verified stages (all on the user's watch): chats and inbox sync (0.7.0), the main screen, autonomy, the beacon (0.8.x), positions, «Где» (Where), the radar, the compass (0.9.x), the voice lab (0.10.x), Bluetooth speed (0.11.x), voice messages in chats (0.12.0).
 
-## 3. Устройство кода
+## 3. Code layout
 
-Одна страница `page/index.js` = `Page({ ...appPage })`; все экраны — внутренние, чтобы BLE-связь не рвалась при переходах. `app.js` хранит параметр запуска (`check` — проверка по будильнику, `chat:<hash>` — из уведомления).
+One page `page/index.js` = `Page({ ...appPage })`; all screens are internal so that the BLE link does not break on transitions. `app.js` keeps the launch parameter (`check` — a check started by the alarm, `chat:<hash>` — from a notification).
 
-| Файл | Что делает |
+| File | What it does |
 | --- | --- |
-| `lib/app-page.js` (~3800 строк) | Все экраны, отрисовка, касания, жизненный цикл, автономность, уведомления, лаборатория голоса. В конце `Object.assign(appPage, chatVoice)`. |
-| `lib/chat-voice.js` | Голосовые в чатах (методы страницы): запись удержанием, экран проверки `voiceReview`, проигрывание, пузырь. |
-| `lib/voicemsg.mjs` | `VoiceOutbox`: очередь отправки голосовых на ноду, `ERR VOICE BUSY` → повтор через 15 с, `VOICESTATE` при подключении, `!NDLV`, «Повторить», хранение 20 последних записей. |
-| `lib/voice.mjs` | Форматы и передача: `recordingLength` (длина по пакетам), `crc32`, `sendFile` (текстом, 0.10), `sendFileStream` (`VOICE BIN`, в т. ч. `TO`), пробы `probeWrites`, `probeFast`. |
-| `lib/link.mjs` | `NodeLink`: состояния связи, сопряжение и переподключение, строки и ответы по порядку, события `!`, очередь записей, `chunk` (размер записи), `fast` (Write Command), `beginRaw`/`endRaw`. |
-| `lib/probe.mjs` | `NusProbe`: тонкий слой над `@zos/ble` (`mst*`): скан, подключение, профиль, подписка TX, запись RX, один слушатель подтверждений. |
-| `lib/sync.mjs` | `NodeSync`: входящие (`LIST`/`READ`/`PART`/`DONE`), анонсы, GPS, маяк, позиции, отправка текста (`PUT`) и позиции (`SENDLOC`), разбор ответов. |
-| `lib/chats.mjs` | `ChatStore`: история на часах (индекс + файл на чат, 200 сообщений), состояния исходящих. |
-| `lib/settings.mjs` | Настройки: язык, скин, нода, псевдонимы, размер, автономность, звук, Bluetooth (`bleChoice`). |
-| `lib/i18n.mjs` | ru / uk / en / de; язык приложения не зависит от языка часов. Нет ключа — английский, потом сам ключ. |
-| `lib/keyboard.mjs` | Своя кнопочная клавиатура RU / EN / 123 / HEX (системная на Bip 6 только латиница). |
-| `lib/nodeconfig.mjs` | Настройки ноды (`CONFIG`/`SET`/`NAME`/`TEL`), правила подполос ЕС, оценка эфира маяка. |
-| `lib/contacts.mjs`, `positions.mjs`, `geo.mjs` | Контакты, последние позиции контактов, расстояния и направления. |
-| `lib/probe-page.js`, `ble-journal.mjs` | Остатки диагностики; журнал попытки подключения. |
-| `test/*.test.mjs` | `node --test`. `app-chat`, `app-menu`, `app-page` гоняют всю страницу на подменённых модулях `@zos/*` (`registerHooks`) против «ноды по сценарию». |
-| `tools/make_assets.py` | PNG углов и стрелок, `click.mp3`. `tools/check-macos-nus.sh` + swift — проверка экрана ноды с Mac. |
-| `assets/bip6/` | Иконка, стрелки и уголки под скины, `click.mp3`, звуки лаборатории. |
+| `lib/app-page.js` (~3800 lines) | All screens, rendering, taps, lifecycle, autonomy, notifications, the voice lab. At the end `Object.assign(appPage, chatVoice)`. |
+| `lib/chat-voice.js` | Voice messages in chats (page methods): hold-to-record, the review screen `voiceReview`, playback, the bubble. |
+| `lib/voicemsg.mjs` | `VoiceOutbox`: the outbox of voice messages to the node, `ERR VOICE BUSY` → retry after 15 s, `VOICESTATE` on connect, `!NDLV`, «Повторить» (Retry), keeping the last 20 recordings. |
+| `lib/voice.mjs` | Formats and transfer: `recordingLength` (length from packets), `crc32`, `sendFile` (as text, 0.10), `sendFileStream` (`VOICE BIN`, incl. `TO`), probes `probeWrites`, `probeFast`. |
+| `lib/link.mjs` | `NodeLink`: link states, pairing and reconnecting, lines and replies in order, `!` events, the write queue, `chunk` (write size), `fast` (Write Command), `beginRaw`/`endRaw`. |
+| `lib/probe.mjs` | `NusProbe`: a thin layer over `@zos/ble` (`mst*`): scan, connect, profile, TX subscription, RX write, a single confirmation listener. |
+| `lib/sync.mjs` | `NodeSync`: inbox (`LIST`/`READ`/`PART`/`DONE`), announces, GPS, beacon, positions, sending text (`PUT`) and position (`SENDLOC`), reply parsing. |
+| `lib/chats.mjs` | `ChatStore`: history on the watch (index + one file per chat, 200 messages), states of outgoing messages. |
+| `lib/settings.mjs` | Settings: language, skin, node, aliases, size, autonomy, sound, Bluetooth (`bleChoice`). |
+| `lib/i18n.mjs` | ru / uk / en / de; the app language does not depend on the watch language. Missing key: English, then the key itself. |
+| `lib/keyboard.mjs` | Our own button keyboard RU / EN / 123 / HEX (the system one on Bip 6 is Latin only). |
+| `lib/nodeconfig.mjs` | Node settings (`CONFIG`/`SET`/`NAME`/`TEL`), EU sub-band rules, beacon airtime estimate. |
+| `lib/contacts.mjs`, `positions.mjs`, `geo.mjs` | Contacts, the last positions of contacts, distances and bearings. |
+| `lib/probe-page.js`, `ble-journal.mjs` | Diagnostic leftovers; the log of a connection attempt. |
+| `test/*.test.mjs` | `node --test`. `app-chat`, `app-menu`, `app-page` run the whole page on substituted `@zos/*` modules (`registerHooks`) against a "scripted node". |
+| `tools/make_assets.py` | Corner and arrow PNGs, `click.mp3`. `tools/check-macos-nus.sh` + swift — a check of the node screen from the Mac. |
+| `assets/bip6/` | The icon, arrows and corners for the skins, `click.mp3`, the lab sounds. |
 
-**Экраны:** главный (доверенные контакты оранжевым, незнакомые написавшие серым), контакты и «Рядом» (анонсы), переписка, клавиатура, настройки, удалённая нода (выбор значений, ползунки, «Применить»), контакт, телеметрия, журнал, язык, скин, размер, автономность, маяк, «Моя позиция», GPS и разовая отправка, «Где» (стрелка, компас), радар, вопрос о выходе, очистка переписки, «Голос: проверка» (лаборатория), экран проверки голосового.
+**Screens:** main (trusted contacts in orange, unknown senders in grey), contacts and «Рядом» (Nearby; announces), conversation, keyboard, settings, remote node (value pickers, sliders, «Применить» (Apply)), contact, telemetry, log, language, skin, size, autonomy, beacon, «Моя позиция» (My position), GPS and one-off sending, «Где» (Where; arrow, compass), radar, the exit question, clearing a conversation, «Голос: проверка» (Voice: test; the lab), the voice review screen.
 
-**Отрисовка:** строки (`rows`) в `VIEW_CONTAINER` под неподвижным заголовком. `put(key, …)` переиспользует виджеты по ключу и меняет на месте через `setProperty(MORE)`. Панель переписки и всплывающая карточка — отдельные слои.
+**Rendering:** rows (`rows`) in a `VIEW_CONTAINER` under a fixed title. `put(key, …)` reuses widgets by key and updates them in place via `setProperty(MORE)`. The conversation panel and the pop-up card are separate layers.
 
-**Касания** (`listenTap`) строгие: нажатие и отпускание на одном виджете, без сдвига больше 18 px, не во время прокрутки и не сразу после неё. Удержание 0,6 с — очистка переписки на главном. `stripTouch` — полоса «Ответить»: касание — клавиатура, вытягивание вверх — панель, удержание 0,5 с — запись голоса.
+**Taps** (`listenTap`) are strict: press and release on the same widget, no movement over 18 px, not during scrolling and not right after it. A 0.6 s hold on the main screen clears a conversation. `stripTouch` is the «Ответить» (Reply) strip: tap — keyboard, pull up — panel, 0.5 s hold — voice recording.
 
-**Файлы часов** (`data://`, всё стирается при каждой переустановке через `zeus preview`):
+**Watch files** (`data://`, everything is wiped on every reinstall via `zeus preview`):
 - `reticulim-settings.json`, `reticulim-chats.json`, `chat-<hash>.json`, `reticulim-positions.json`;
-- `voice-<id>.opus` (отправленные), `voice-rec.opus` (на проверке), `voice-test.opus` (лаборатория).
+- `voice-<id>.opus` (sent), `voice-rec.opus` (under review), `voice-test.opus` (the lab).
 
-Пара BLE хранится в системе часов и переустановку переживает.
+The BLE bond is stored in the watch system and survives a reinstall.
 
-## 4. Подводные камни Zepp OS / Bip 6 (найдены опытом, в документации их нет)
+## 4. Zepp OS / Bip 6 pitfalls (found by experiment, not in the documentation)
 
 **BLE**
-- Свежее сопряжение со сверкой чисел проходит **только первым после полной перезагрузки часов**. Восстановление по паре работает всегда.
-- После установки новой версии `mstBuildProfile → false`, нода видит подключение и разрыв 0x13 по кругу: часы держат профиль убитого прежнего экземпляра. Лечится только перезагрузкой часов. Приложение хранит хэндл профиля (`settings.bleProfile`) и удаляет старый перед сборкой. После двух отказов подряд оно больше не пробует само и показывает подсказку.
-- `mstWriteCharacteristic` — Write Request. `mstWriteCharacteristicWithoutResponse` есть (вызывает его библиотека `@silver-zepp/easy-ble`), возвращает `true`, подтверждение `mstOnCharaWriteComplete` приходит и на неё.
-- **Вторую запись, отданную до подтверждения первой, Zepp молча выбрасывает.** Это касается записей любого вида: очереди записей не работают.
-- MTU 247 часы принимают, записи до 244 байт проходят. Интервал часы держат 40 мс.
-- Настройки Bluetooth по умолчанию автоматические (`bleChoice`): 244 байта по MTU и запись без ответа, если вызов есть. Без этого после каждой переустановки голос шёл бы по 20 байт минутами. Тест «Проверить Bluetooth» в лаборатории сохраняет то, что нашёл.
+- A fresh pairing with Numeric Comparison succeeds **only as the first one after a full restart of the watch**. Restoring from the bond always works.
+- After installing a new version, `mstBuildProfile → false`, and the node sees a connect and a 0x13 disconnect in a loop: the watch holds the profile of the killed previous instance. Only a watch restart cures it. The app stores the profile handle (`settings.bleProfile`) and deletes the old one before building. After two failures in a row it stops trying by itself and shows a hint.
+- `mstWriteCharacteristic` is a Write Request. `mstWriteCharacteristicWithoutResponse` exists (the `@silver-zepp/easy-ble` library calls it), returns `true`, and the `mstOnCharaWriteComplete` confirmation arrives for it too.
+- **A second write issued before the first one is confirmed is silently dropped by Zepp.** This applies to writes of any kind: write queues do not work.
+- The watch accepts MTU 247; writes of up to 244 bytes go through. The watch keeps the interval at 40 ms.
+- The Bluetooth settings are automatic by default (`bleChoice`): 244 bytes per the MTU and write without response if the call exists. Without this, after every reinstall voice would go 20 bytes at a time, for minutes. The «Проверить Bluetooth» (Test Bluetooth) test in the lab saves what it found.
 
-**Звук**
-- Диктофон: только `codec.OPUS` в `data://`, формат — рамка opus_demo (см. `PROTOCOL.md`).
-- Диктофон **пишет поверх старого файла, не укорачивая его**: короткая запись кончалась хвостом старой длинной. Перед записью файл удаляется (`rmSync`).
-- START приходит с задержкой (до ~2,7 с) — отсчёт 10 с идёт от START, длина — по пакетам. Если остановить около секунды, файл может остаться пустым.
-- **Один плеер и один диктофон на приложение:** второй `create()` возвращает `undefined`. Плеер — `mediaPlayer()`, его события идут в `playReport`. События диктофона идут тому, кто его запустил (`recSession`: лаборатория или чат).
-- Плеер играет MP3 (8–32 кГц) и Opus с диктофона; Ogg Opus молчит. Щелчок слышен только с 0,4 с тишины в начале файла: усилитель просыпается.
+**Sound**
+- Recorder: only `codec.OPUS` into `data://`; the format is opus_demo framing (see `PROTOCOL.md`).
+- The recorder **writes over the old file without truncating it**: a short recording ended with the tail of an old long one. The file is deleted before recording (`rmSync`).
+- START arrives with a delay (up to ~2.7 s): the 10 s countdown runs from START, the length is taken from packets. If stopped at about one second, the file may stay empty.
+- **One player and one recorder per app:** a second `create()` returns `undefined`. The player is `mediaPlayer()`; its events go to `playReport`. Recorder events go to whoever started it (`recSession`: the lab or a chat).
+- The player plays MP3 (8–32 kHz) and Opus from the recorder; Ogg Opus stays silent. The click is audible only with 0.4 s of silence at the start of the file: the amplifier is waking up.
 
-**Жизненный цикл**
-- С выключенным экраном страница **живёт дальше**, хотя документация обещает выход через 10 с. Модель пользователя: выключенный экран — пауза, работа кончается только кнопкой «Выйти».
-- `setWakeUpRelaunch`, восстановление экрана (`settings.resume`) после перезапуска.
-- App Service не может работать с `mst*` BLE и не имеет таймеров. Поэтому проверка по расписанию — это запуск страницы будильником `@zos/alarm`.
+**Lifecycle**
+- With the screen off the page **keeps living**, although the documentation promises an exit after 10 s. The user's model: screen off = pause; work ends only with the «Выйти» (Exit) button.
+- `setWakeUpRelaunch`, restoring the screen (`settings.resume`) after a relaunch.
+- App Service cannot use `mst*` BLE and has no timers. That is why the scheduled check is the page being launched by an `@zos/alarm` alarm.
 
-**Отрисовка**
-- Порядок слоёв = порядок создания: виджет, созданный заново, ложится поверх соседа, обновлённого на месте.
-- `src` у IMG через MORE не меняется — ключ виджета включает `src`.
-- Высота текста — через `getTextLayout`. Длинные подписи при крупном размере — бегущая строка (`text_style.NONE`). Абзацы целиком — `paraRow` (0.11.3: журнал резался «…»).
-- `Page({...appPage})` копирует объект: геттеры вычисляются при копировании, поэтому только методы.
+**Rendering**
+- Layer order = creation order: a widget created anew lies on top of a neighbour updated in place.
+- An IMG's `src` cannot be changed via MORE, so the widget key includes `src`.
+- Text height via `getTextLayout`. Long labels at a large size become a scrolling marquee (`text_style.NONE`). Whole paragraphs: `paraRow` (0.11.3: the log was cut off with «…»).
+- `Page({...appPage})` copies the object: getters are evaluated at copy time, so methods only.
 
-**Прочее**
-- Системная клавиатура Bip 6 — только латиница. Офлайн-голосового ввода на русском нет.
+**Other**
+- The Bip 6 system keyboard is Latin only. There is no offline voice input in Russian.
 - `zeus build` works in the agent's sandbox after a fresh `npm ci` in a copy under `/tmp` (verified 23 Dec 2026, 24 s, no login); the repository's own `node_modules` was installed on the Mac and lacks the Linux `sharp` binary. Installing on the watch is still done by the user (`npm run preview:app` on the Mac, or the QR install page, section 11).
-- В тестах mock-таймеры Node запускают таймер, поставленный внутри таймера, только на следующем `tick`: тики идут шагами по 10 мс.
-- У `NodeLink` есть `forget()` — забыть сохранённую ноду и отключиться. Одноимённый метод тихо перекрывает его: 0.11.4 чуть не забывал ноду. Перед добавлением метода проверять имя.
+- In tests, Node mock timers fire a timer set inside a timer only on the next `tick`: ticks go in 10 ms steps.
+- `NodeLink` has `forget()`: forget the saved node and disconnect. A method with the same name silently overrides it: 0.11.4 almost forgot the node. Check the name before adding a method.
 
-## 5. Решения пользователя (продукт)
+## 5. The user's decisions (product)
 
-- **Главный экран:** доверенные контакты (у кого есть псевдоним на часах) оранжевым и незнакомые, которые написали, — серым. Анонсы — в «Контакты → Рядом». Подключение — в настройках.
-- **Заголовок — состояние связи:** «Нет ноды» / «Нет связи» красным, «Подключение к ноде» жёлтым с точками, «Чтение данных», «На связи» зелёным. Счётчики непрочитанного на строках.
-- **Автономность — все три режима нужны:** «Всегда на связи», «Экономный», «Проверка по расписанию» (1/5/10/15/30 мин). Вопрос «Выйти?» — в каждом режиме.
-- **Псевдонимы и история чатов** хранятся только на часах, нода — только буфер приёма. Позже — копия на внешней флешке ноды и экспорт через Side Service.
-- Своя клавиатура с крупными клавишами; настройки ноды меняются через экран «Применить».
-- Перед включением GPS — предупреждение о расходе батареи. Маяк — тихая телеметрия без текста; разовая отправка — с текстом «📍 Позиция».
-- Голосовое ≤ 10 с. Запись — **удержание «Ответить»** (как в мессенджерах). Затем экран проверки: «Прослушать», «Отправить», «Перезаписать», «Отмена». Не доставлено за 10 минут — «не доставлено» и «Повторить голосовое».
-- Звучание голоса: **разборчивость важнее естественности** (обработка E на ноде, «робот, но чётко»). Звук не менять.
-- **Все сообщения — на языке приложения и по смыслу** (не «empty file»).
-- Интерфейс: функциональный, плотный, «консоль Matrix» в зелёном скине. Скины зелёный/красный/жёлтый, три размера интерфейса, четыре языка.
+- **Main screen:** trusted contacts (those with an alias on the watch) in orange, and unknown ones who wrote, in grey. Announces are in «Контакты → Рядом» (Contacts → Nearby). Connecting is in the settings.
+- **The title is the link state:** «Нет ноды» (No node) / «Нет связи» (Offline) in red, «Подключение к ноде» (Connecting to node) in yellow with dots, «Чтение данных» (Reading data), «На связи» (Online) in green. Unread counters on the rows.
+- **Autonomy — all three modes are needed:** «Всегда на связи» (Always online), «Экономный» (Economy), «Проверка по расписанию» (Scheduled check; 1/5/10/15/30 min). The «Выйти?» (Exit?) question is in every mode.
+- **Aliases and chat history** are stored only on the watch; the node is only a receive buffer. Later: a copy on the node's external flash and export via Side Service.
+- Our own keyboard with large keys; node settings are changed via the «Применить» (Apply) screen.
+- Before GPS is switched on, a warning about battery drain. The beacon is silent telemetry without text; a one-off send carries the text «📍 Позиция» (📍 Position).
+- A voice message is ≤ 10 s. Recording is **holding «Ответить» (Reply)** (as in messengers). Then the review screen: «Прослушать» (Listen), «Отправить» (Send), «Перезаписать» (Record again), «Отмена» (Cancel). Not delivered within 10 minutes: «не доставлено» (not delivered) and «Повторить голосовое» (Retry voice message).
+- Voice sound: **intelligibility over naturalness** (processing E on the node, "robotic, but clear"). Do not change the sound.
+- **All messages in the app's language and meaningful** (not «empty file»).
+- Interface: functional, dense, a "Matrix console" in the green skin. Skins green/red/yellow, three interface sizes, four languages.
 
-## 6. Как работать с пользователем
+## 6. How to work with the user
 
-- Пользователь сам ставит приложение и проверяет на часах, присылает логи и фото экрана. Он не специалист по BLE и встраиваемым системам: нужны точные шаги.
-- **Каждая версия — план проверки** `docs/test-plans/TEST-PLAN-<версия>.md` (образец — 0.12.1). **Решение пользователя 23.12:**
-  - планы — **на английском**; русские надписи интерфейса — в «» с английским переводом в скобках: «Ответить» (Reply);
-  - план отдаётся **файлом** (карточка файла), а не текстом в чате; в ответе — одна строка о сути.
-  - Все прежние планы уже переведены в `docs/test-plans/`. Общение в чате — по-прежнему на русском.
+- The user installs the app himself and tests it on the watch, sends logs and photos of the screen. He is not a BLE or embedded specialist: exact steps are needed.
+- **Every version gets a test plan** `docs/test-plans/TEST-PLAN-<version>.md` (model: 0.12.1). **The user's decision of 23 Dec:**
+  - plans are **in English**; Russian UI labels go in «» with the English translation in parentheses: «Ответить» (Reply);
+  - the plan is delivered **as a file** (a file card), not as text in the chat; the reply has one line on the gist.
+  - All earlier plans are already translated in `docs/test-plans/`. Chat with the user is still in Russian.
   
-  Устройство плана:
-  - в начале — что проверяем и что должно быть запущено;
-  - шаги нумерованные: сначала где («Часы», «Окно 3», «Телефон»), затем точная команда в блоке кода, затем «Ожидается: …»;
-  - в конце «Что прислать».
-- **Никаких примерных значений** там, где нужно настоящее: пользователь вставляет примеры как есть. Настоящие значения:
-  - Sideband на Mac: `bb295188792e7180ab77f94e95d56a60`;
-  - нода, lxmf.delivery: `6f447b7c1e8c27fd259e5ed03a848add`;
-  - нода, identity: `9877cd99922271e0938596eb046d061e`.
-- Ожидаемое пишется словами («в ответе есть слово RUNNING»): голое слово в коде пользователь наберёт как команду.
-- **Установка на часы** (в каждом плане):
-  1. в режиме проверки по расписанию — выйти через «Выйти»;
-  2. телефон: Bluetooth вкл;
-  3. из корня репозитория: `npm run preview:app`, QR в приложении Zepp;
-  4. телефон: Bluetooth выкл;
-  5. **полная перезагрузка часов** (нижняя кнопка 5 с → «Перезапуск»).
-  Если установка стёрла выбранную ноду: шестерёнка → «Сопряжение устройств» → «Найти» → «RNode Reticulim». Кода сравнения не будет, пара на часах осталась.
-- Программы на Mac останавливать **только Ctrl+C**, никогда Ctrl+Z (остановленный `rnsd` однажды держал порт и сорвал проверку). Из консоли ноды выходить Ctrl+]. Проверка `ps aux | …` — только в окне 3.
-- Порт ноды меняется (`/dev/cu.usbmodem11401` в последний раз): пользователь смотрит его в первой строке консоли или через `ls /dev/cu.usbmodem*`. Между `--port` и портом — пробел (пользователь однажды склеил).
-- Пользователь иногда пишет в английской раскладке: «Lf» = «Да».
-- Не предлагать «ещё один похожий вариант» без новой информации: каждый опыт должен отвечать на конкретный вопрос.
-- Решения о продукте — за пользователем; при развилке спросить, при ясной задаче — делать.
+  Plan structure:
+  - at the start: what we test and what must be running;
+  - numbered steps: first where ("Watch", "Window 3", "Phone"), then the exact command in a code block, then "Expected: …";
+  - at the end, "What to send".
+- Everything written into the repository (docs, code comments, test plans, commit messages) is in English; Cyrillic only as literal data (i18n `ru` table, test strings, Russian UI labels quoted in «» with the English label).
+- **No example values** where a real one is needed: the user pastes examples as they are. The real values:
+  - Sideband on the Mac: `bb295188792e7180ab77f94e95d56a60`;
+  - node, lxmf.delivery: `6f447b7c1e8c27fd259e5ed03a848add`;
+  - node, identity: `9877cd99922271e0938596eb046d061e`.
+- The expected result is written in words ("the reply contains the word RUNNING"): a bare word in code the user will type as a command.
+- **Installing on the watch** (in every plan):
+  1. in Scheduled check mode, leave via «Выйти» (Exit);
+  2. phone: Bluetooth on;
+  3. from the repository root: `npm run preview:app`, QR in the Zepp app;
+  4. phone: Bluetooth off;
+  5. **full restart of the watch** (lower button 5 s → «Перезапуск» (Restart)).
+  If the install wiped the selected node: the gear → «Сопряжение устройств» (Device pairing) → «Найти» (Search) → «RNode Reticulim». There will be no comparison code; the bond stayed on the watch.
+- Stop programs on the Mac **only with Ctrl+C**, never Ctrl+Z (a stopped `rnsd` once held the port and ruined a test). Leave the node console with Ctrl+]. The `ps aux | …` check only in window 3.
+- The node port changes (`/dev/cu.usbmodem11401` last time): the user looks it up in the first console line or via `ls /dev/cu.usbmodem*`. There is a space between `--port` and the port (the user once ran them together).
+- The user sometimes types in the English layout: «Lf» = «Да» (yes).
+- Do not offer "one more similar variant" without new information: every experiment must answer a specific question.
+- Product decisions are the user's; at a fork, ask; when the task is clear, do it.
 
-## 7. Среда агента
+## 7. The agent's environment
 
-- Песочница Linux видит только подключённые папки. Код ноды — в другом репозитории. Если для протокола нужно заглянуть в прошивку, попросить подключить `~/IdeaProjects/Reticulum_Watch_Node_Mesh_Node_T114` и только читать: правки прошивки — в её чате.
-- `npm test` из корня (Node 22, `node --test`); `node_modules` уже в репозитории (в `.gitignore`).
-- Git: начальный коммит есть, остальное у пользователя в индексе. В подключённой папке только `git --no-optional-locks …`: обычный `git status` однажды оставил `.git/index.lock`.
-- **Существующие файлы — только правкой (Edit), не перезаписью целиком:** в ноябре так был потерян `README.md`. Новый файл — Write.
-- Скачанные файлы — недоверенные: отдельная папка, Python с `-I`.
+- The Linux sandbox sees only the connected folders. The node code is in another repository. If you need to look into the firmware for the protocol, ask to connect `~/IdeaProjects/Reticulum_Watch_Node_Mesh_Node_T114` and only read it: firmware changes belong in its chat.
+- `npm test` from the root (Node 22, `node --test`); `node_modules` is already in the repository (in `.gitignore`).
+- Git: there is an initial commit; the rest is in the user's index. In the connected folder only `git --no-optional-locks …`: a plain `git status` once left `.git/index.lock` behind.
+- **Existing files only by editing (Edit), never by rewriting them whole:** that is how `README.md` was lost in November. A new file: Write.
+- Downloaded files are untrusted: a separate folder, Python with `-I`.
 
-## 8. Совместная работа с чатом ноды
+## 8. Working together with the node chat
 
-- Голосовые и новые функции почти всегда задевают обе стороны. Что нужно от ноды — описать пользователю коротко, чтобы он передал в её чат: команда, ответ, событие, по `PROTOCOL.md`.
-- Совместная проверка: план пишет тот чат, чья доработка. В плане указано, какая версия другой стороны нужна.
-- На ноде сейчас прошивка 22.12 с голосовыми в чатах. Для 0.12.1 её менять не нужно.
+- Voice messages and new features almost always touch both sides. Describe what is needed from the node briefly to the user so he can pass it on to its chat: command, reply, event, per `PROTOCOL.md`.
+- Joint testing: the test plan is written by the chat whose change it is. The plan states which version of the other side is needed.
+- The node now runs the 22 Dec firmware with voice messages in chats. It does not need changing for 0.12.1.
 
-## 9. Дальше (предложено пользователю 22.12, ждёт решения)
+## 9. Next (proposed to the user on 22 Dec, awaiting a decision)
 
-1. **Проверить 0.12.1** (`docs/test-plans/TEST-PLAN-0.12.1.md`).
-2. **Обратный путь звука нода → часы**, одним шагом для двух задач:
-   - своё голосовое на часах звучит так же громко и чётко, как у получателя;
-   - входящие голосовые из Sideband (сейчас нода не хранит сообщения без текста, и до часов они не доходят).
+1. **Test 0.12.1** (`docs/test-plans/TEST-PLAN-0.12.1.md`).
+2. **The return audio path node → watch**, one step for two tasks:
+   - your own voice message sounds on the watch as loud and clear as for the recipient;
+   - incoming voice messages from Sideband (right now the node does not store messages without text, and they never reach the watch).
    
-   Со стороны ноды: хранить входящие голосовые, Codec2 → MP3 (часы играют MP3 8–32 кГц), передавать файл на часы. Путь TX ноды сейчас — уведомления по 20 байт, его придётся расширять.
+   Node side: store incoming voice messages, Codec2 → MP3 (the watch plays MP3 8–32 kHz), transfer the file to the watch. The node's TX path is now 20-byte notifications; it will have to be widened.
    
-   Со стороны часов: команда приёма файла в `data://`, пузырь входящего голосового, проигрывание.
+   Watch side: a command to receive a file into `data://`, a bubble for an incoming voice message, playback.
    
-   Протокол проектировать вместе с чатом ноды.
-3. Позже: перекодировка во время приёма на ноде (часы не меняются); файлы и картинки (потолок 2 МБ, по LoRa это долго); хранение чатов на внешней флешке ноды; экспорт через Side Service.
+   Design the protocol together with the node chat.
+3. Later: transcoding during reception on the node (the watch does not change); files and pictures (2 MB ceiling, slow over LoRa); storing chats on the node's external flash; export via Side Service.
 
-## 10. Где история
+## 10. Where the history is
 
-- `docs/DEVLOG.ru.md` — журнал по версиям 0.4.0 → 0.12.1 с причинами решений (бывший `README.md`).
-- Все прежние планы проверок — `docs/test-plans/` (переведены на английский, пути к приложению исправлены). Русские оригиналы и общий старый `HANDOFF.md` (часы + нода) — в репозитории ноды (`docs/test-plans/`, `HANDOFF.md`). Папка `~/Documents/ChatGPT/Reticulim/` — архив, пользователь собирается её удалить.
+- `docs/DEVLOG.md` — the version-by-version development journal, 0.4.0 → 0.12.1, with the reasons behind decisions (formerly `README.md`).
+- All earlier test plans are in `docs/test-plans/` (translated into English, paths to the app fixed). The Russian originals and the shared old `HANDOFF.md` (watch + node) are in the node repository (`docs/test-plans/`, `HANDOFF.md`). The folder `~/Documents/ChatGPT/Reticulim/` is an archive; the user is going to delete it.
 
 ## 11. CI and the QR install page (added 23 Dec 2026)
 
-- `.github/workflows/build-and-publish.yml`: on push to `main`, daily at 04:23 UTC and on manual runs it builds two channels, **dev** (`main`) and **stable** (newest `v*` tag), each `npm ci` → `npm test` → `zeus build` (`tools/ci/build-channel.sh`), then `tools/ci/make_site.py` makes the GitHub Pages site: per channel `install/<ch>/reticulim-watch.zip` (the `.zpk` from the `.zab`, the same file `zeus preview --local` serves), the `.zab`, a QR code `zpkd1://miramax777.github.io/Reticulum_Watch_ZephOS/install/<ch>/reticulim-watch.zip`, `channel.json`; plus `index.html` and `channels.json`. A pushed tag `vX.Y.Z` (must equal `app.json` `version.name`) gets a GitHub Release with `.zab` + `.zpk`, then the release job starts a run on `main` (tags cannot deploy to the `github-pages` environment). No secrets.
+- `.github/workflows/build-and-publish.yml`: on push to `main`, daily at 04:23 UTC and on manual runs it builds two channels, **dev** (`main`) and **stable** (newest `v*` tag), each `npm ci` → `npm test` → a build in Zeus's preview mode (`tools/ci/build-channel.sh` → `tools/ci/build-preview.cjs`), then `tools/ci/make_site.py` makes the GitHub Pages site: per channel `install/<ch>/reticulim-watch.zip` (the `.zpk` from the `.zab`, the same file `zeus preview --local` serves), the `.zab`, a QR code `zpkd1://miramax777.github.io/Reticulum_Watch_ZephOS/install/<ch>/reticulim-watch.zip`, `channel.json`; plus `index.html` and `channels.json`. A pushed tag `vX.Y.Z` (must equal `app.json` `version.name`) gets a GitHub Release with the production `.zab` (`zeus build`, for the Zepp store) + the preview `.zpk`, then the release job starts a run on `main` (tags cannot deploy to the `github-pages` environment). No secrets.
 - Facts behind it: Zeus asks for a login only for `preview`/`bridge` (`utils/pre-check.js`); `preview --local` serves the `.zpk` as `.zip` and prints `zpkd1://<ip>:<port>/…`; the Zepp app turns `zpkd1` into `https` and sends the user's `Apptoken` to that host (zepplin wiki). Package `packageInfo` has `timeStamp` + `expiredTime` 172800 (48 h): unknown whether enforced for direct links, hence the daily rebuild. GitHub disables scheduled workflows in public repos after 60 days without activity.
-- Open (TEST-PLAN-ci-install.md): first install from the page on Android; whether a package older than 48 h is refused; iOS.
+- **Preview mode is required** (found 23 Dec 2026, round 1 of TEST-PLAN-ci-install): for a `zeus build` package (`packageInfo.mode` `production`) the Zepp app says "Only preview packages are supported" and installs nothing. `zeus preview` builds in preview mode but always forces a login (also with `--local`), so `tools/ci/build-preview.cjs` calls Zeus's own `chooseBuildPackages` + `modules.buildSupportV3Config(root, BuildMode.PREVIEW, …)` (after `initVariable` for `build` and `fetchDevices`, via `module-alias` like `bin/main.js`) — internals of zeus-cli 1.10.0. Preview `.zab` = one `.zpk` (~240 KB), no `.ip-package`. `make_site.py` refuses non-preview packages.
+- Open (TEST-PLAN-ci-install.md, round 2): install from the page on Android with the preview build; whether a package older than 48 h is refused and whether an installed preview app keeps working after 48 h; iOS.
 - When the build changes (new files the app needs, other targets in `app.json`), check `tools/ci/` still works: `python3 -I tools/ci/test_make_site.py` and the README section 11.9 recipe. `make_site.py` refuses a `.zab` with more than one `.zpk` (one target only, like `preview --local`).
-- All new text in this repository is English (the user's rule of 23 Dec 2026); this HANDOFF, `CLAUDE.md` and `docs/DEVLOG.ru.md` are still Russian and wait for a translation.
+- All text in this repository is English (the user's rule of 23 Dec 2026). HANDOFF.md, CLAUDE.md and docs/DEVLOG.md were translated from Russian on 23 Dec 2026.

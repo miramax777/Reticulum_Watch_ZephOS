@@ -505,6 +505,7 @@ A GitHub Actions workflow builds the app after every change and once a day, and 
 **What to know before you scan**
 
 - **An unofficial channel.** This is the Zepp app's Developer Mode, not the Zepp app store. It is how `zeus preview` works for developers, and the watch-face community uses the same direct links, but Zepp can change it: Zepp app 10.8.0 refused such links and 10.8.5 accepted them again.
+- **Preview packages only.** The Zepp app installs a directly linked package only if it was built in Zeus's *preview* mode; for a normal `zeus build` package it answers *"Only preview packages are supported"* (seen on 23 Dec 2026 with the first version of this pipeline). The page therefore serves preview builds, the same kind `zeus preview` makes.
 - **Your Zepp account token goes to the file's host.** When it downloads the package of a QR code, the Zepp app sends the account token (`Apptoken` header) to the server that hosts the file. For this page that server is GitHub Pages (`github.io`): GitHub sees the request, this project does not. Scan Developer-Mode QR codes only from hosts you trust.
 - **Packages carry a time stamp.** A build records its time and an `expiredTime` of 48 hours (`packageInfo` in the package). Whether the Zepp app refuses a directly linked package older than that is **not known yet**, so the page is rebuilt every day and a package is never much older than a day. If an install fails, reload the page and scan again.
 - **Same app, both channels.** Stable and Development have the same appId (1198683): installing one replaces the other.
@@ -551,7 +552,7 @@ npm run preview:app
 ```
 Notes:
 - `sharp` ships prebuilt binaries for glibc and musl on x64/arm64, and `package-lock.json` lists them, so a fresh `npm ci` / `npm install` on Linux gets the right one (verified on 23 Dec 2026: Linux arm64, `npm ci` + `npx zeus build` without any login, 24 s). *Could not load the "sharp" module* means a `node_modules` copied from another system (for example a Mac): delete it and run `npm ci` again, or `npm install --include=optional sharp`.
-- `zeus build` needs no Zepp login; only `zeus preview` (and `zeus bridge`) ask for one.
+- `zeus build` needs no Zepp login; only `zeus preview` (and `zeus bridge`) ask for one. A preview-mode build without a login: `node tools/ci/build-preview.cjs` (see 11.9).
 - No Bluetooth tools are needed on the PC.
 
 ### 11.5 Windows (not tested by the maintainer; expected to work with Zeus CLI's supported setup)
@@ -589,7 +590,8 @@ Notes:
 | `npm run preview:gatt` / `build:gatt` | the diagnostic app in `gatt/` (appId 1198684): not needed any more |
 | `python3 -I tools/make_assets.py` | regenerates icon, corner/arrow PNGs, click and sample audio (needs Pillow and ffmpeg) |
 | `python3 -I tools/docs/make_diagrams.py`, `make_mockups.py` | regenerates `docs/img` |
-| `bash tools/ci/build-channel.sh . build/dev` | what the CI does for one channel: `npm ci`, `npm test`, `zeus build`, copies the new `.zab` to `build/dev` |
+| `bash tools/ci/build-channel.sh . build/dev [preview\|production]` | what the CI does for one channel: `npm ci`, `npm test`, a preview build (default) or `zeus build`, copies the new `.zab` to `build/dev` |
+| `node tools/ci/build-preview.cjs` | a build in Zeus's preview mode (what `zeus preview` builds, the only kind the Zepp app installs from a QR link) without a Zepp login → `dist/*.zab` |
 | `python3 -I tools/ci/make_site.py …`, `python3 -I tools/ci/test_make_site.py` | makes the install site from built packages / checks the generator (needs `pip install -r tools/ci/requirements.txt`); see 11.9 |
 
 ### 11.8 Troubleshooting
@@ -604,6 +606,7 @@ Notes:
 | Voice upload fails with `ERR VOICE CRC` / `TIMEOUT` | Bytes lost in the air link; *Record again* or *Retry*; run *Voice: test → Test Bluetooth* once |
 | Recording says "microphone did not start" | Permission `device:os.mic` missing (must be in `app.json`) or the system dialog was dismissed |
 | Everything is gone after an update | Every re-install (`zeus preview` or a QR code from the install page) wipes the app's data folder (see section 10) |
+| QR code: the Zepp app says *"Only preview packages are supported"* | The package was built with `zeus build` (production). The install page serves preview builds since 23 Dec 2026; for your own QR codes build with `node tools/ci/build-preview.cjs` or `zeus preview` |
 | QR from the install page: the Zepp app reports a download or install error | Reload the page and scan again (the package may be older than the daily rebuild); check that Developer Mode is on and the phone is online; look at the workflow's last run under *Actions* (a failed or disabled run means the page holds old packages) |
 | The install page shows *404* | The workflow has not deployed yet, or Pages is not set to *GitHub Actions* (11.9, one-time setup) |
 
@@ -612,14 +615,23 @@ Notes:
 ![Build pipeline](docs/img/ci-pipeline.svg)
 
 The workflow [`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml) runs on GitHub-hosted
-`ubuntu-latest` runners, which are free for public repositories. It needs **no secrets**: `zeus build` works without a Zepp login.
+`ubuntu-latest` runners, which are free for public repositories. It needs **no secrets**.
+
+**Why a preview build.** The Zepp app installs a package from a `zpkd1://` link only if Zeus built it in *preview* mode
+(`packageInfo.mode` = `preview` inside the package); a `zeus build` package (`production`) is refused with
+*"Only preview packages are supported"*. `zeus preview` builds in preview mode but always asks for a Zepp login, even with
+`--local`. [`tools/ci/build-preview.cjs`](tools/ci/build-preview.cjs) calls the same Zeus functions that `zeus preview` uses
+for its build (`chooseBuildPackages` and `buildSupportV3Config` with `BuildMode.PREVIEW`) and stops there: no login, no
+upload, no local server. It relies on internals of `@zeppos/zeus-cli` 1.10.0 (pinned by `package-lock.json`), so a Zeus
+update may need it adjusted; `make_site.py` refuses any package that is not in preview mode, so a broken build cannot
+reach the page unnoticed.
 
 | Trigger | What the run does |
 | --- | --- |
-| push to `main` | builds **dev** (that commit) and **stable** (the newest `v*` tag, if any), each with `npm ci` → `npm test` → `zeus build`; makes the site; deploys it to GitHub Pages |
+| push to `main` | builds **dev** (that commit) and **stable** (the newest `v*` tag, if any), each with `npm ci` → `npm test` → preview build; makes the site; deploys it to GitHub Pages |
 | every day at 04:23 UTC | the same, so the packages on the site get a fresh time stamp (see the 48-hour note in 11.1) |
 | manual: *Actions → Build and publish → Run workflow* | the same |
-| push of a tag `vX.Y.Z` | checks that the tag equals `v` + `version.name` in `app.json`; builds the tag; creates (or updates) the GitHub Release with `reticulim-watch-X.Y.Z.zab` and `.zpk`; then starts a run on `main`, which puts the new stable build on the site |
+| push of a tag `vX.Y.Z` | checks that the tag equals `v` + `version.name` in `app.json`; builds the tag twice; creates (or updates) the GitHub Release with `reticulim-watch-X.Y.Z.zab` (production, `zeus build`: the file for the Zepp app store) and `reticulim-watch-X.Y.Z-preview.zpk` (what the install page serves); then starts a run on `main`, which puts the new stable build on the site |
 
 Tag runs do not deploy the site themselves: GitHub's `github-pages` environment accepts only the default branch, hence the follow-up run.
 
@@ -632,7 +644,7 @@ https://<owner>.github.io/<repo>/
 └── install/<stable|dev>/
     ├── reticulim-watch.zip          the Bip 6 package: the .zpk taken out of the .zab,
     │                                served as .zip exactly like `zeus preview --local` serves it
-    ├── reticulim-watch-<ver>.zab    the full zeus build output
+    ├── reticulim-watch-<ver>.zab    the full preview build output
     ├── qr.svg, qr.png               zpkd1://<owner>.github.io/<repo>/install/<channel>/reticulim-watch.zip
     └── channel.json
 ```
@@ -648,7 +660,7 @@ fixed addresses, so they stay valid; what changes behind them is the package.
 3. *Actions → Build and publish → Run workflow* (or push a commit). After about 3–5 minutes the page is live at
    `https://<owner>.github.io/<repo>/`; the run summary shows the address and `channels.json`.
 
-**Releasing a version** (after the usual steps: `app.json` version, `docs/DEVLOG.ru.md`, the table in section 15, a test plan):
+**Releasing a version** (after the usual steps: `app.json` version, `docs/DEVLOG.md`, the table in section 15, a test plan):
 
 ```bash
 git push origin main
@@ -665,11 +677,12 @@ Only tag finished versions: the newest `v*` tag (by version order) becomes *stab
   workflow under *Actions* or push a commit.
 - **Zeus fetches its device list from Zepp** at the start of a build. If Zepp's servers are unreachable, the run fails and the
   site keeps the previous packages; run the workflow again later.
-- **Zeus's notice about "intermediate products".** `zeus build` prints that a package with intermediate products (the
-  `.ip-package` inside the `.zab`) authorises Zepp to repackage it for other devices. That concerns packages given to Zepp
-  (the store); the site serves the `.zpk` for the QR code and offers the `.zab` as a download. The `.ip-package` holds the
-  project's source files, docs included (about 1 MB), which is why the `.zab` is larger than the `.zpk` (240 KB); the
-  sources are public anyway. `zeus prune --ip` would strip it.
+- **Zeus internals.** The preview build uses functions of Zeus that are not a public API (see *Why a preview build*). If a
+  run fails in *Build the dev channel* right after a Zeus update, look at `tools/ci/build-preview.cjs` first.
+- **Zeus's notice about "intermediate products"** (release job only). `zeus build` (production) adds an `.ip-package` to
+  the `.zab` and prints that such a package authorises Zepp to repackage it for other devices; that concerns packages
+  given to Zepp (the store). The `.ip-package` holds the project's source files, docs included (about 1 MB); the sources
+  are public anyway, and `zeus prune --ip` would strip it. Preview builds (the install page) have no `.ip-package`.
 - Each run takes about 3–5 minutes (two `npm ci`, two builds). Run artifacts (the `.zab` files) are kept for 14 days; releases keep theirs.
 
 **Run it locally** (Linux or macOS):
@@ -748,15 +761,15 @@ The watch is only as good as the node behind it. The app needs a node that runs 
 │   ├── make_assets.py                  reproducible PNG/MP3 assets
 │   ├── check-macos-nus.sh, *.swift     Mac-side checks of the node's BLE link
 │   ├── summarize-pairing.py            SMP summary of a PacketLogger capture
-│   ├── ci/                             build-channel.sh, make_site.py (+ its test), requirements.txt
+│   ├── ci/                             build-channel.sh, build-preview.cjs, make_site.py (+ its test), requirements.txt
 │   └── docs/                           generators of the pictures in docs/img
 ├── gatt/                               old diagnostic app (appId 1198684)
 ├── docs/
 │   ├── PROTOCOL.md                     watch <-> node protocol (same file in the node firmware repository)
-│   ├── DEVLOG.ru.md                    the version-by-version development journal (Russian)
+│   ├── DEVLOG.md                       the version-by-version development journal
 │   ├── test-plans/                     TEST-PLAN-<version>.md, English, 24 plans
 │   └── img/                            diagrams (svg) and menu mock-ups (gif); screens/ for real captures
-├── HANDOFF.md                          context for the next agent chat (Russian)
+├── HANDOFF.md                          context for the next agent chat
 ├── README.md                           this file
 └── CLAUDE.md                           instructions for the coding agent
 ```
@@ -791,7 +804,7 @@ The node firmware is not a subfolder or submodule of this repository: clone
 | 0.12.0 | Voice messages in chats (hold to record, review, upload, states) | 22 Dec |
 | **0.12.1** | "Too short" instead of *empty file*, localized errors, watch volume in the journal | **not yet verified** |
 
-The long form (reasons, measurements, dead ends) is in [`docs/DEVLOG.ru.md`](docs/DEVLOG.ru.md) (Russian) and in the test plans.
+The long form (reasons, measurements, dead ends) is in [`docs/DEVLOG.md`](docs/DEVLOG.md) and in the test plans.
 The firmware side of each step (and the node's own test plans, such as voice 1a/1b) is in the
 [node firmware repository](https://github.com/miramax777/Reticulum_Watch_Node_Mesh_Node_T114).
 

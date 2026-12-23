@@ -2,12 +2,15 @@
 #
 # - A run on the default branch (push, the daily schedule or a manual run) builds two channels:
 #   "dev" (that branch) and "stable" (the newest v* tag, if any), each with npm ci + npm test +
-#   zeus build. No Zepp login is needed for `zeus build`.
+#   a build in Zeus's preview mode (tools/ci/build-preview.cjs): the Zepp app installs a directly
+#   linked package only in preview mode ("Only preview packages are supported" for `zeus build`).
+#   No Zepp login is needed.
 # - The install site (GitHub Pages) gets, per channel, the watch package, the .zab and a QR code
 #   zpkd1://<owner>.github.io/<repo>/install/<channel>/reticulim-watch.zip for the Zepp app's
 #   Developer Mode -> Scan (tools/ci/make_site.py).
 # - A package carries its build time (packageInfo.expiredTime is 48 h), so the site is rebuilt daily.
-# - A pushed v* tag gets a GitHub Release with the .zab and .zpk of that tag; the release job then
+# - A pushed v* tag gets a GitHub Release with the production .zab (`zeus build`, for the Zepp store)
+#   and the preview .zpk of that tag; the release job then
 #   starts a run on the default branch, which puts the new stable build on the site. (Tags are not
 #   deployed to Pages directly: the github-pages environment only accepts the default branch.)
 #
@@ -152,8 +155,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Build the tag
-        run: bash tools/ci/build-channel.sh . build/release
+      - name: Build the tag (store package and preview package)
+        run: |
+          bash tools/ci/build-channel.sh . build/release production
+          bash tools/ci/build-channel.sh . build/preview preview
 
       - name: Create or update the release
         env:
@@ -162,15 +167,14 @@ jobs:
           SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           version=${TAG#v}
-          zab=$(ls build/release/*.zab)
-          cp "$zab" "build/release/reticulim-watch-$version.zab"
+          cp "$(ls build/release/*.zab)" "build/release/reticulim-watch-$version.zab"
           python3 -I -B -c '
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
               names = [n for n in z.namelist() if n.endswith(".zpk")]
               assert len(names) == 1, names
               open(sys.argv[2], "wb").write(z.read(names[0]))
-          ' "$zab" "build/release/reticulim-watch-$version.zpk"
+          ' "$(ls build/preview/*.zab)" "build/release/reticulim-watch-$version-preview.zpk"
           {
             echo "Reticulim Watch $version for Amazfit Bip 6."
             echo
@@ -181,10 +185,14 @@ jobs:
             echo "Needs a Heltec Mesh Node T114 V2 with the companion firmware:"
             echo "https://github.com/miramax777/Reticulum_Watch_Node_Mesh_Node_T114"
             echo
-            echo "Files: \`.zab\` is the full package (\`zeus build\` output), \`.zpk\` the Bip 6 package inside it."
+            echo "Files:"
+            echo "- \`reticulim-watch-$version.zab\`: the production package (\`zeus build\`), the file for the Zepp app store."
+            echo "- \`reticulim-watch-$version-preview.zpk\`: the Bip 6 package in preview mode, as the install page serves it"
+            echo "  (it carries a 48-hour time stamp; use the install page for installing)."
+            echo
             echo "What changed: the version table in README.md and the test plan in docs/test-plans/."
           } > notes.md
-          files=("build/release/reticulim-watch-$version.zab" "build/release/reticulim-watch-$version.zpk")
+          files=("build/release/reticulim-watch-$version.zab" "build/release/reticulim-watch-$version-preview.zpk")
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
           else
