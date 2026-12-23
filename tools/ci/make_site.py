@@ -150,7 +150,9 @@ def write_channel(out, base_url, repo, channel, folder, ref, sha):
     }
     with open(os.path.join(target, "channel.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
-    meta["qr_svg"] = qr.svg_inline(scale=6, border=4, dark="#000000", light="#ffffff")
+    # omitsize: a viewBox instead of a fixed width/height, so the page's CSS scales the code as a whole
+    # (with a fixed 294 px size inside a 260 px box the right and bottom edges were cut off, 23 Dec 2026)
+    meta["qr_svg"] = qr.svg_inline(scale=6, border=4, dark="#000000", light="#ffffff", omitsize=True)
     return meta
 
 
@@ -205,9 +207,11 @@ def page(metas, repo, generated):
   .card {{ background:#101c14; border:1px solid #2f6b3b; border-radius:12px; padding:18px; flex:1 1 380px; }}
   .warn {{ border-color:#ff9a2e; }}
   .warn h2 {{ color:#ff9a2e; }}
-  .qr {{ background:#fff; display:inline-block; padding:6px; border-radius:8px; }}
-  .qr svg {{ display:block; width:260px; height:260px; }}
+  .qr {{ background:#fff; width:280px; max-width:100%; margin:14px auto; padding:0; border-radius:10px;
+         overflow:hidden; line-height:0; }}
+  .qr svg {{ display:block; width:100%; height:auto; aspect-ratio:1 / 1; }}
   .mono {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size:0.85em; word-break:break-all; color:#8fc89b; }}
+  .card .mono {{ text-align:center; }}
   table {{ border-collapse:collapse; margin:8px 0; }}
   th {{ text-align:left; color:#8fc89b; font-weight:normal; padding:2px 12px 2px 0; }}
   ol li, ul li {{ margin:4px 0; }}

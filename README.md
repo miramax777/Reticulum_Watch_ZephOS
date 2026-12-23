@@ -509,7 +509,7 @@ A GitHub Actions workflow builds the app after every change and once a day, and 
 - **Your Zepp account token goes to the file's host.** When it downloads the package of a QR code, the Zepp app sends the account token (`Apptoken` header) to the server that hosts the file. For this page that server is GitHub Pages (`github.io`): GitHub sees the request, this project does not. Scan Developer-Mode QR codes only from hosts you trust.
 - **Packages carry a time stamp.** A build records its time and an `expiredTime` of 48 hours (`packageInfo` in the package). Whether the Zepp app refuses a directly linked package older than that is **not known yet**, so the page is rebuilt every day and a package is never much older than a day. If an install fails, reload the page and scan again.
 - **Same app, both channels.** Stable and Development have the same appId (1198683): installing one replaces the other.
-- **Tested:** the mechanism is the one `zeus preview --local` uses, which works with the Zepp app on Android. The install page itself is new and waits for its first check ([`TEST-PLAN-ci-install.md`](docs/test-plans/TEST-PLAN-ci-install.md)). **iPhone is not tested**; a community report says self-made `zpkd1://` codes behave differently with the iOS Zepp app.
+- **Tested:** installing from the page works with the Zepp app on Android (verified on 23 Dec 2026 with the preview build, [`TEST-PLAN-ci-install.md`](docs/test-plans/TEST-PLAN-ci-install.md)). **iPhone is not tested**; a community report says self-made `zpkd1://` codes behave differently with the iOS Zepp app.
 
 ### 11.2 What you need to build (all systems)
 

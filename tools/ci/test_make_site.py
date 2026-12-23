@@ -69,6 +69,10 @@ class MakeSiteTest(unittest.TestCase):
         page = open(os.path.join(out, "index.html"), encoding="utf-8").read()
         self.assertIn("zpkd1://example.github.io/repo/install/dev/reticulim-watch.zip", page)
         self.assertIn("<svg", page)
+        # the inline QR code scales with the page (viewBox) instead of being cut to a fixed size
+        svg = page[page.index("<svg"):page.index(">", page.index("<svg"))]
+        self.assertIn("viewBox", svg)
+        self.assertNotIn("width=", svg)
         self.assertNotIn("No stable release yet", page)
         self.assertTrue(os.path.exists(os.path.join(out, ".nojekyll")))
 
